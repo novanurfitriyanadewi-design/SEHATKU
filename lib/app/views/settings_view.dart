@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
+import '../controllers/auth_controller.dart';
 import '../controllers/theme_controller.dart';
 import '../routes/app_routes.dart';
 import '../theme/app_colors.dart';
@@ -10,6 +11,7 @@ class SettingsView extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final themeController = Get.find<ThemeController>();
+    final authController = Get.find<AuthController>();
 
     return Scaffold(
       appBar: AppBar(title: const Text('Pengaturan', style: TextStyle(fontWeight: FontWeight.bold))),
@@ -22,23 +24,36 @@ class SettingsView extends StatelessWidget {
               color: AppColors.primary,
               borderRadius: BorderRadius.circular(20),
             ),
-            child: const Row(
+            child: Obx(() => Row(
               children: [
-                CircleAvatar(
+                const CircleAvatar(
                   radius: 29,
                   backgroundColor: Colors.white,
                   child: Icon(Icons.person, size: 34, color: AppColors.primary),
                 ),
-                SizedBox(width: 14),
-                Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text('Pengguna SehatKu', style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 17)),
-                    Text('Kelola preferensi aplikasi', style: TextStyle(color: Colors.white70)),
-                  ],
+                const SizedBox(width: 14),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        authController.userName.value ?? 'Pengguna SehatKu',
+                        style: const TextStyle(
+                          color: Colors.white,
+                          fontWeight: FontWeight.bold,
+                          fontSize: 17,
+                        ),
+                      ),
+                      Text(
+                        authController.userEmail.value ??
+                            'Kelola preferensi aplikasi',
+                        style: const TextStyle(color: Colors.white70),
+                      ),
+                    ],
+                  ),
                 ),
               ],
-            ),
+            )),
           ),
           const SizedBox(height: 24),
           const Text('Tampilan Aplikasi', style: TextStyle(fontSize: 17, fontWeight: FontWeight.bold)),
@@ -70,6 +85,15 @@ class SettingsView extends StatelessWidget {
           _tile(Icons.info_outline, 'Tentang SehatKu', 'Pelacak Kebiasaan Sehat'),
           _tile(Icons.privacy_tip_outlined, 'Kebijakan Privasi', 'Informasi privasi pengguna'),
           _tile(Icons.help_outline, 'Bantuan', 'Pusat bantuan SehatKu'),
+          const SizedBox(height: 16),
+          SizedBox(
+            height: 48,
+            child: OutlinedButton.icon(
+              onPressed: authController.logout,
+              icon: const Icon(Icons.logout),
+              label: const Text('Keluar / Logout'),
+            ),
+          ),
           const SizedBox(height: 20),
           const Center(child: Text('SehatKu v1.0.0', style: TextStyle(color: AppColors.secondary, fontSize: 12))),
         ],

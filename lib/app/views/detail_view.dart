@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
+
 import '../theme/app_colors.dart';
 
 class DetailView extends StatefulWidget {
@@ -25,13 +26,20 @@ class _DetailViewState extends State<DetailView> {
 
   IconData get activityIcon {
     switch (activity) {
-      case 'Minum Air': return Icons.water_drop;
-      case 'Tidur': return Icons.bedtime;
-      case 'Jalan Kaki': return Icons.directions_walk;
-      case 'Bersepeda': return Icons.directions_bike;
-      case 'Yoga': return Icons.self_improvement;
-      case 'Riwayat': return Icons.history;
-      default: return Icons.directions_run;
+      case 'Minum Air':
+        return Icons.water_drop;
+      case 'Tidur':
+        return Icons.bedtime;
+      case 'Jalan Kaki':
+        return Icons.directions_walk;
+      case 'Bersepeda':
+        return Icons.directions_bike;
+      case 'Yoga':
+        return Icons.self_improvement;
+      case 'Riwayat':
+        return Icons.history;
+      default:
+        return Icons.directions_run;
     }
   }
 
@@ -71,30 +79,49 @@ class _DetailViewState extends State<DetailView> {
     final isHistory = activity == 'Riwayat';
 
     return Scaffold(
-      appBar: AppBar(title: Text(isHistory ? 'Riwayat Kegiatan' : 'Detail $activity')),
+      appBar: AppBar(
+        title: Text(isHistory ? 'Riwayat Kegiatan' : 'Detail $activity'),
+      ),
       body: ListView(
         padding: const EdgeInsets.all(20),
         children: [
           Center(
             child: CircleAvatar(
               radius: 54,
-              backgroundColor: AppColors.primary.withOpacity(0.12),
+              backgroundColor: AppColors.primary.withValues(alpha: 0.12),
               child: Icon(activityIcon, color: AppColors.primary, size: 55),
             ),
           ),
           const SizedBox(height: 16),
-          Center(child: Text(activity, style: const TextStyle(fontSize: 24, fontWeight: FontWeight.bold))),
+          Center(
+            child: Text(
+              activity,
+              style: const TextStyle(fontSize: 24, fontWeight: FontWeight.bold),
+            ),
+          ),
           const SizedBox(height: 22),
           if (!isHistory) ...[
             Container(
               padding: const EdgeInsets.all(22),
-              decoration: BoxDecoration(color: AppColors.primary, borderRadius: BorderRadius.circular(22)),
+              decoration: BoxDecoration(
+                color: AppColors.primary,
+                borderRadius: BorderRadius.circular(22),
+              ),
               child: Column(
                 children: [
-                  Text(isWater ? 'Total Air Diminum' : 'Total Durasi Tercatat', style: const TextStyle(color: Colors.white)),
+                  Text(
+                    isWater ? 'Total Air Diminum' : 'Total Durasi Tercatat',
+                    style: const TextStyle(color: Colors.white),
+                  ),
                   const SizedBox(height: 8),
-                  Text(isWater ? '$waterMl ml' : '$durationMinutes menit',
-                    style: const TextStyle(color: Colors.white, fontSize: 32, fontWeight: FontWeight.bold)),
+                  Text(
+                    isWater ? '$waterMl ml' : '$durationMinutes menit',
+                    style: const TextStyle(
+                      color: Colors.white,
+                      fontSize: 32,
+                      fontWeight: FontWeight.bold,
+                    ),
+                  ),
                 ],
               ),
             ),
@@ -105,7 +132,9 @@ class _DetailViewState extends State<DetailView> {
               decoration: InputDecoration(
                 labelText: isWater ? 'Jumlah air (ml)' : 'Durasi (menit)',
                 prefixIcon: Icon(activityIcon),
-                border: OutlineInputBorder(borderRadius: BorderRadius.circular(14)),
+                border: OutlineInputBorder(
+                  borderRadius: BorderRadius.circular(14),
+                ),
               ),
             ),
             const SizedBox(height: 12),
@@ -114,21 +143,29 @@ class _DetailViewState extends State<DetailView> {
               maxLines: 2,
               decoration: InputDecoration(
                 labelText: 'Catatan tambahan (opsional)',
-                border: OutlineInputBorder(borderRadius: BorderRadius.circular(14)),
+                border: OutlineInputBorder(
+                  borderRadius: BorderRadius.circular(14),
+                ),
               ),
             ),
             const SizedBox(height: 15),
             SizedBox(
               height: 50,
               child: ElevatedButton(
-                style: ElevatedButton.styleFrom(backgroundColor: AppColors.primary, foregroundColor: Colors.white),
+                style: ElevatedButton.styleFrom(
+                  backgroundColor: AppColors.primary,
+                  foregroundColor: Colors.white,
+                ),
                 onPressed: _save,
                 child: const Text('Simpan Aktivitas'),
               ),
             ),
           ],
           const SizedBox(height: 25),
-          const Text('Riwayat Pencatatan', style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
+          const Text(
+            'Riwayat Pencatatan',
+            style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
+          ),
           const SizedBox(height: 10),
           if (history.isEmpty)
             const Padding(
@@ -137,18 +174,25 @@ class _DetailViewState extends State<DetailView> {
                 children: [
                   Icon(Icons.history, size: 44, color: AppColors.lightBlue),
                   SizedBox(height: 8),
-                  Text('Belum ada aktivitas tercatat.', style: TextStyle(color: AppColors.secondary)),
+                  Text(
+                    'Belum ada aktivitas tercatat.',
+                    style: TextStyle(color: AppColors.secondary),
+                  ),
                 ],
               ),
             )
           else
-            ...history.map((item) => Card(
-              child: ListTile(
-                leading: Icon(activityIcon, color: AppColors.primary),
-                title: Text(isWater ? '${item['value']} ml' : '${item['value']} menit'),
-                subtitle: Text('${item['time']} • ${item['note']}'),
+            ...history.map(
+              (item) => Card(
+                child: ListTile(
+                  leading: Icon(activityIcon, color: AppColors.primary),
+                  title: Text(
+                    isWater ? '${item['value']} ml' : '${item['value']} menit',
+                  ),
+                  subtitle: Text('${item['time']} • ${item['note']}'),
+                ),
               ),
-            )),
+            ),
         ],
       ),
     );

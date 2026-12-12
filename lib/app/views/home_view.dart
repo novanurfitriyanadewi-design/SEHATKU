@@ -32,7 +32,7 @@ class HomeView extends StatelessWidget {
             borderRadius: BorderRadius.circular(22),
             boxShadow: [
               BoxShadow(
-                color: Colors.black.withOpacity(0.035),
+                color: Colors.black.withValues(alpha: 0.035),
                 blurRadius: 12,
                 offset: const Offset(0, 4),
               ),
@@ -42,7 +42,7 @@ class HomeView extends StatelessWidget {
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               CircleAvatar(
-                backgroundColor: color.withOpacity(0.13),
+                backgroundColor: color.withValues(alpha: 0.13),
                 child: Icon(icon, color: color),
               ),
               const SizedBox(height: 13),
@@ -57,7 +57,7 @@ class HomeView extends StatelessWidget {
                   value: progress,
                   minHeight: 6,
                   color: color,
-                  backgroundColor: color.withOpacity(0.12),
+                  backgroundColor: color.withValues(alpha: 0.12),
                 ),
               ),
             ],
@@ -82,6 +82,11 @@ class HomeView extends StatelessWidget {
       appBar: AppBar(
         title: const Text('SehatKu', style: TextStyle(fontWeight: FontWeight.bold)),
         actions: [
+          IconButton(
+            tooltip: 'Daftar Catatan',
+            onPressed: () => Get.toNamed(AppRoutes.catatan),
+            icon: const Icon(Icons.note_alt_outlined),
+          ),
           IconButton(
             onPressed: () => Get.toNamed(AppRoutes.settings),
             icon: const Icon(Icons.settings_outlined),

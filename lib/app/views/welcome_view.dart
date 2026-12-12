@@ -49,8 +49,11 @@ class _WelcomeViewState extends State<WelcomeView>
   late final Animation<double> _button;
   late final List<Animation<double>> _chips;
 
-  Animation<double> _iv(double begin, double end,
-      [Curve curve = Curves.easeOutCubic]) {
+  Animation<double> _iv(
+    double begin,
+    double end, [
+    Curve curve = Curves.easeOutCubic,
+  ]) {
     return CurvedAnimation(
       parent: _intro,
       curve: Interval(begin, end, curve: curve),
@@ -162,10 +165,7 @@ class _WelcomeViewState extends State<WelcomeView>
                     child: Center(
                       child: FittedBox(
                         fit: BoxFit.scaleDown,
-                        child: SizedBox(
-                          width: 342,
-                          child: _buildContent(),
-                        ),
+                        child: SizedBox(width: 342, child: _buildContent()),
                       ),
                     ),
                   ),
@@ -279,14 +279,15 @@ class _WelcomeViewState extends State<WelcomeView>
                     borderRadius: BorderRadius.circular(48),
                     boxShadow: [
                       BoxShadow(
-                        color: AppColors.primary
-                            .withOpacity(0.22 + 0.10 * pulse),
+                        color: AppColors.primary.withValues(
+                          alpha: 0.22 + 0.10 * pulse,
+                        ),
                         blurRadius: 50 + 16 * pulse,
                         spreadRadius: 4,
                         offset: const Offset(-10, 12),
                       ),
                       BoxShadow(
-                        color: _teal.withOpacity(0.22 + 0.10 * pulse),
+                        color: _teal.withValues(alpha: 0.22 + 0.10 * pulse),
                         blurRadius: 50 + 16 * pulse,
                         spreadRadius: 4,
                         offset: const Offset(10, -6),
@@ -348,9 +349,9 @@ class _WelcomeViewState extends State<WelcomeView>
           shaderCallback: (bounds) {
             return LinearGradient(
               colors: [
-                Colors.white.withOpacity(0),
-                Colors.white.withOpacity(0.75),
-                Colors.white.withOpacity(0),
+                Colors.white.withValues(alpha: 0),
+                Colors.white.withValues(alpha: 0.75),
+                Colors.white.withValues(alpha: 0),
               ],
               stops: const [0.35, 0.5, 0.65],
               begin: const Alignment(-1, -0.4),
@@ -403,7 +404,7 @@ class _WelcomeViewState extends State<WelcomeView>
                 shape: BoxShape.circle,
                 boxShadow: [
                   BoxShadow(
-                    color: items[i].color.withOpacity(0.30),
+                    color: items[i].color.withValues(alpha: 0.30),
                     blurRadius: 14,
                     offset: const Offset(0, 5),
                   ),
@@ -425,8 +426,7 @@ class _WelcomeViewState extends State<WelcomeView>
     return AnimatedBuilder(
       animation: Listenable.merge([pop, _loop]),
       builder: (context, _) {
-        final float =
-            math.sin(2 * math.pi * _loop.value + index * 1.3) * 2.5;
+        final float = math.sin(2 * math.pi * _loop.value + index * 1.3) * 2.5;
         return Opacity(
           opacity: pop.value.clamp(0.0, 1.0),
           child: Transform.translate(
@@ -434,14 +434,16 @@ class _WelcomeViewState extends State<WelcomeView>
             child: Transform.scale(
               scale: pop.value,
               child: Container(
-                padding:
-                const EdgeInsets.symmetric(horizontal: 12, vertical: 9),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 12,
+                  vertical: 9,
+                ),
                 decoration: BoxDecoration(
                   color: Colors.white,
                   borderRadius: BorderRadius.circular(22),
                   boxShadow: [
                     BoxShadow(
-                      color: AppColors.primary.withOpacity(0.10),
+                      color: AppColors.primary.withValues(alpha: 0.10),
                       blurRadius: 12,
                       offset: const Offset(0, 4),
                     ),
@@ -489,7 +491,9 @@ class _WelcomeViewState extends State<WelcomeView>
                 borderRadius: BorderRadius.circular(30),
                 boxShadow: [
                   BoxShadow(
-                    color: AppColors.primary.withOpacity(0.22 + 0.14 * pulse),
+                    color: AppColors.primary.withValues(
+                      alpha: 0.22 + 0.14 * pulse,
+                    ),
                     blurRadius: 16 + 10 * pulse,
                     offset: const Offset(0, 8),
                   ),
@@ -580,7 +584,9 @@ class _RipplePainter extends CustomPainter {
       final paint = Paint()
         ..style = PaintingStyle.stroke
         ..strokeWidth = 2
-        ..color = (i.isEven ? colorA : colorB).withOpacity((1 - phase) * 0.26);
+        ..color = (i.isEven ? colorA : colorB).withValues(
+          alpha: (1 - phase) * 0.26,
+        );
       canvas.drawCircle(center, radius, paint);
     }
   }
@@ -616,11 +622,11 @@ class _BubblesPainter extends CustomPainter {
       final y = size.height * (1.05 - p * 1.1);
       final fade = math.sin(p * math.pi);
 
-      final fill = Paint()..color = color.withOpacity(0.10 * fade);
+      final fill = Paint()..color = color.withValues(alpha: 0.10 * fade);
       final edge = Paint()
         ..style = PaintingStyle.stroke
         ..strokeWidth = 1
-        ..color = Colors.white.withOpacity(0.7 * fade);
+        ..color = Colors.white.withValues(alpha: 0.7 * fade);
 
       canvas.drawCircle(Offset(x, y), b[1], fill);
       canvas.drawCircle(Offset(x, y), b[1], edge);
