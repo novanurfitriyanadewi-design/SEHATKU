@@ -171,7 +171,7 @@ class _LoginPageState extends State<LoginPage> {
             ],
           ),
           child: Image.asset(
-            'assets/logo.jpeg',
+            'assets/logo.png',
             fit: BoxFit.contain,
             errorBuilder: (context, error, stackTrace) =>
                 const Icon(Icons.favorite, color: SK.primary, size: 36),

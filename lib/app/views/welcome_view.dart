@@ -7,12 +7,12 @@ import 'package:get/get.dart';
 import '../routes/app_routes.dart';
 import '../theme/app_colors.dart';
 
-/// Halaman Welcome Sehatku (memakai logo `assets/logo.jpeg`).
+/// Halaman Welcome Sehatku (memakai logo `assets/logo.png`).
 ///
 /// Pastikan di pubspec.yaml sudah ada:
 ///   flutter:
 ///     assets:
-///       - assets/logo.jpeg
+///       - assets/logo.png
 ///
 /// Urutan animasi saat pertama dibuka (~3 detik):
 /// 1. Logo membal masuk, glow biru-tosca menyala di belakangnya

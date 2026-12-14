@@ -31,7 +31,7 @@ class LoginGateView extends StatelessWidget {
                   boxShadow: SK.cardShadow,
                 ),
                 child: Image.asset(
-                  'assets/logo.jpeg',
+                  'assets/logo.png',
                   fit: BoxFit.contain,
                   errorBuilder: (_, __, ___) => const Icon(
                     Icons.favorite,
