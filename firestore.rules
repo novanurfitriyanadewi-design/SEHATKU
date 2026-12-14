@@ -1,0 +1,75 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Helper Functions
+    function signedIn() {
+      return request.auth != null;
+    }
+
+    function isOwner(userId) {
+      return signedIn() && request.auth.uid == userId;
+    }
+
+    function getUserData() {
+      return get(/databases/$(database)/documents/users/$(request.auth.uid)).data;
+    }
+
+    function isAdmin() {
+      return signedIn() &&
+        exists(/databases/$(database)/documents/users/$(request.auth.uid)) &&
+        getUserData().role == 'admin';
+    }
+
+    function isDoctor() {
+      return signedIn() &&
+        exists(/databases/$(database)/documents/users/$(request.auth.uid)) &&
+        getUserData().role == 'dokter';
+    }
+
+    function isUser() {
+      return signedIn() &&
+        exists(/databases/$(database)/documents/users/$(request.auth.uid)) &&
+        getUserData().role == 'user';
+    }
+
+    // Rules untuk koleksi `users`
+    match /users/{userId} {
+      // READ:
+      // PENTING: isOwner(userId) dievaluasi PERTAMA agar pengguna biasa dapat membaca dokumen miliknya
+      // tanpa memicu panggilan rekursif / permission-denied dari isAdmin().
+      allow read: if isOwner(userId) || isAdmin();
+
+      // CREATE:
+      // - Pengguna baru hanya bisa mendaftarkan dokumen miliknya sendiri (UID sama).
+      // - Tidak boleh mendaftar langsung sebagai 'admin'.
+      // - Status untuk 'user' harus 'active', sedangkan 'dokter' harus 'pending'.
+      allow create: if isOwner(userId)
+        && request.resource.data.role in ['user', 'dokter']
+        && (
+             (request.resource.data.role == 'user' && request.resource.data.status == 'active') ||
+             (request.resource.data.role == 'dokter' && request.resource.data.status == 'pending')
+           );
+
+      // UPDATE:
+      // - Admin bisa mengubah status akun dokter (active / rejected), tetapi tidak boleh mengubah role.
+      // - Pengguna/Dokter bisa mengubah profil sendiri (nama, usia, dll), tetapi TIDAK BISA mengubah role atau status milik sendiri.
+      allow update: if (
+        (isAdmin() && request.resource.data.role == resource.data.role)
+      ) || (
+        (isOwner(userId)
+          && request.resource.data.role == resource.data.role
+          && request.resource.data.status == resource.data.status)
+      );
+
+      // DELETE:
+      // - Hanya Admin yang berhak menghapus akun.
+      allow delete: if isAdmin();
+    }
+
+    // Default match: Tolak akses publik ke koleksi lain yang tidak terdefinisi
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}

@@ -3,10 +3,10 @@ import 'package:get/get.dart';
 
 import '../controllers/auth_controller.dart';
 import '../routes/app_routes.dart';
-import '../theme/app_colors.dart';
+import '../theme/sehatku_ui.dart';
 import '../utils/validators.dart';
 
-/// Halaman Register yang dibungkus [Form] + [GlobalKey<FormState>].
+/// Daftar (Register) — khusus PENGGUNA. Role otomatis "user".
 class RegisterPage extends StatefulWidget {
   const RegisterPage({super.key});
 
@@ -16,170 +16,200 @@ class RegisterPage extends StatefulWidget {
 
 class _RegisterPageState extends State<RegisterPage> {
   final _formKey = GlobalKey<FormState>();
-  final _namaController = TextEditingController();
-  final _emailController = TextEditingController();
-  final _passwordController = TextEditingController();
-  final _confirmPasswordController = TextEditingController();
-  bool _obscurePassword = true;
-  bool _obscureConfirm = true;
+  final _nama = TextEditingController();
+  final _usia = TextEditingController();
+  final _email = TextEditingController();
+  final _password = TextEditingController();
+  final _confirm = TextEditingController();
+  bool _obscure1 = true;
+  bool _obscure2 = true;
+  bool _agree = true;
 
   AuthController get _auth => Get.find<AuthController>();
 
   @override
   void dispose() {
-    _namaController.dispose();
-    _emailController.dispose();
-    _passwordController.dispose();
-    _confirmPasswordController.dispose();
+    _nama.dispose();
+    _usia.dispose();
+    _email.dispose();
+    _password.dispose();
+    _confirm.dispose();
     super.dispose();
   }
 
   Future<void> _submit() async {
     if (!(_formKey.currentState?.validate() ?? false)) return;
-
+    if (!_agree) {
+      Get.snackbar('Perhatian', 'Setujui Syarat dan Ketentuan dulu ya');
+      return;
+    }
     await _auth.register(
-      _namaController.text.trim(),
-      _emailController.text.trim(),
-      _passwordController.text,
+      _nama.text.trim(),
+      _email.text.trim(),
+      _password.text,
+      usia: int.tryParse(_usia.text.trim()),
     );
   }
 
+  Widget _eye(bool obscured, VoidCallback onTap) => IconButton(
+        onPressed: onTap,
+        icon: Icon(
+          obscured ? Icons.visibility_outlined : Icons.visibility_off_outlined,
+          color: SK.muted,
+          size: 20,
+        ),
+      );
+
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      appBar: AppBar(title: const Text('Daftar Akun')),
-      body: SafeArea(
-        child: Center(
-          child: SingleChildScrollView(
-            padding: const EdgeInsets.all(24),
-            child: ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: 420),
-              child: Form(
-                key: _formKey,
-                autovalidateMode: AutovalidateMode.onUserInteraction,
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    const Text(
-                      'Daftar SehatKu',
-                      textAlign: TextAlign.center,
-                      style: TextStyle(
-                        fontSize: 24,
-                        fontWeight: FontWeight.bold,
-                      ),
-                    ),
-                    const SizedBox(height: 6),
-                    const Text(
-                      'Buat akun baru untuk menyimpan catatan kesehatan',
-                      textAlign: TextAlign.center,
-                      style: TextStyle(color: AppColors.secondary),
-                    ),
-                    const SizedBox(height: 24),
-                    TextFormField(
-                      controller: _namaController,
-                      textInputAction: TextInputAction.next,
-                      validator: FormValidators.validateName,
-                      decoration: const InputDecoration(
-                        labelText: 'Nama Lengkap',
-                        prefixIcon: Icon(Icons.person_outline),
-                        border: OutlineInputBorder(),
-                      ),
-                    ),
-                    const SizedBox(height: 16),
-                    TextFormField(
-                      controller: _emailController,
-                      keyboardType: TextInputType.emailAddress,
-                      textInputAction: TextInputAction.next,
-                      validator: FormValidators.validateEmail,
-                      decoration: const InputDecoration(
-                        labelText: 'Email',
-                        hintText: 'nama@email.com',
-                        prefixIcon: Icon(Icons.email_outlined),
-                        border: OutlineInputBorder(),
-                      ),
-                    ),
-                    const SizedBox(height: 16),
-                    TextFormField(
-                      controller: _passwordController,
-                      obscureText: _obscurePassword,
-                      textInputAction: TextInputAction.next,
-                      validator: FormValidators.validatePassword,
-                      decoration: InputDecoration(
-                        labelText: 'Password',
-                        prefixIcon: const Icon(Icons.lock_outline),
-                        border: const OutlineInputBorder(),
-                        suffixIcon: IconButton(
-                          onPressed: () => setState(() {
-                            _obscurePassword = !_obscurePassword;
-                          }),
-                          icon: Icon(
-                            _obscurePassword
-                                ? Icons.visibility_outlined
-                                : Icons.visibility_off_outlined,
-                          ),
-                        ),
-                      ),
-                    ),
-                    const SizedBox(height: 16),
-                    TextFormField(
-                      controller: _confirmPasswordController,
-                      obscureText: _obscureConfirm,
-                      textInputAction: TextInputAction.done,
-                      onFieldSubmitted: (_) => _submit(),
-                      validator: (value) =>
-                          FormValidators.validateConfirmPassword(
-                        value,
-                        _passwordController.text,
-                      ),
-                      decoration: InputDecoration(
-                        labelText: 'Konfirmasi Password',
-                        prefixIcon: const Icon(Icons.lock_reset_outlined),
-                        border: const OutlineInputBorder(),
-                        suffixIcon: IconButton(
-                          onPressed: () => setState(() {
-                            _obscureConfirm = !_obscureConfirm;
-                          }),
-                          icon: Icon(
-                            _obscureConfirm
-                                ? Icons.visibility_outlined
-                                : Icons.visibility_off_outlined,
-                          ),
-                        ),
-                      ),
-                    ),
-                    const SizedBox(height: 24),
-                    Obx(() {
-                      final loading = _auth.isLoading.value;
-                      return SizedBox(
-                        height: 48,
-                        child: ElevatedButton(
-                          style: ElevatedButton.styleFrom(
-                            backgroundColor: AppColors.primary,
-                            foregroundColor: Colors.white,
-                          ),
-                          onPressed: loading ? null : _submit,
-                          child: loading
-                              ? const SizedBox(
-                                  height: 20,
-                                  width: 20,
-                                  child: CircularProgressIndicator(
-                                    strokeWidth: 2,
-                                    color: Colors.white,
-                                  ),
-                                )
-                              : const Text('Daftar'),
-                        ),
-                      );
-                    }),
-                    const SizedBox(height: 12),
-                    TextButton(
-                      onPressed: () => Get.offNamed(AppRoutes.login),
-                      child: const Text('Sudah punya akun? Masuk'),
-                    ),
-                  ],
+    return SkPage(
+      child: SingleChildScrollView(
+        padding: const EdgeInsets.fromLTRB(20, 20, 20, 24),
+        child: Form(
+          key: _formKey,
+          autovalidateMode: AutovalidateMode.onUserInteraction,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              const SkBackButton(),
+              const SizedBox(height: 20),
+              const Text(
+                'Akun',
+                style: TextStyle(
+                  fontSize: 11,
+                  fontWeight: FontWeight.w600,
+                  color: SK.primary,
                 ),
               ),
-            ),
+              const SizedBox(height: 4),
+              const Text(
+                'Buat Akun Sehatku',
+                style: TextStyle(
+                  fontSize: 28,
+                  fontWeight: FontWeight.w800,
+                  color: SK.navy,
+                  letterSpacing: -0.4,
+                ),
+              ),
+              const SizedBox(height: 4),
+              const Text(
+                'Mulai perjalanan sehatmu hari ini.',
+                style: TextStyle(fontSize: 14, color: SK.muted),
+              ),
+              const SizedBox(height: 20),
+              SkField(
+                label: 'Nama Lengkap',
+                hint: 'Nova Pratama',
+                controller: _nama,
+                validator: FormValidators.validateName,
+              ),
+              const SizedBox(height: 12),
+              SkField(
+                label: 'Usia',
+                hint: '24',
+                controller: _usia,
+                keyboardType: TextInputType.number,
+                suffix: const Padding(
+                  padding: EdgeInsets.only(right: 20),
+                  child: Center(
+                    widthFactor: 1,
+                    child: Text('tahun',
+                        style: TextStyle(fontSize: 12, color: SK.muted)),
+                  ),
+                ),
+                validator: (v) {
+                  final text = (v ?? '').trim();
+                  if (text.isEmpty) return null; // Usia opsional jika kosong
+                  final n = int.tryParse(text);
+                  if (n == null) return 'Usia tidak valid';
+                  if (n < 5 || n > 99) return 'Usia harus 5–99 tahun';
+                  return null;
+                },
+              ),
+              const SizedBox(height: 12),
+              SkField(
+                label: 'Email',
+                hint: 'nova.pratama@email.id',
+                controller: _email,
+                keyboardType: TextInputType.emailAddress,
+                validator: FormValidators.validateEmail,
+              ),
+              const SizedBox(height: 12),
+              SkField(
+                label: 'Password',
+                hint: 'Minimal 6 karakter',
+                controller: _password,
+                obscure: _obscure1,
+                suffix: _eye(
+                  _obscure1,
+                  () => setState(() => _obscure1 = !_obscure1),
+                ),
+                validator: FormValidators.validatePassword,
+              ),
+              const SizedBox(height: 12),
+              SkField(
+                label: 'Konfirmasi Password',
+                hint: 'Ulangi kata sandi',
+                controller: _confirm,
+                obscure: _obscure2,
+                textInputAction: TextInputAction.done,
+                onSubmitted: (_) => _submit(),
+                suffix: _eye(
+                  _obscure2,
+                  () => setState(() => _obscure2 = !_obscure2),
+                ),
+                validator: (v) =>
+                    FormValidators.validateConfirmPassword(v, _password.text),
+              ),
+              const SizedBox(height: 8),
+              Row(
+                children: [
+                  Checkbox(
+                    value: _agree,
+                    activeColor: SK.primary,
+                    onChanged: (v) => setState(() => _agree = v ?? false),
+                  ),
+                  const Expanded(
+                    child: Text.rich(
+                      TextSpan(
+                        text: 'Saya setuju dengan ',
+                        style: TextStyle(fontSize: 12, color: SK.muted),
+                        children: [
+                          TextSpan(
+                            text: 'Syarat dan Ketentuan',
+                            style: TextStyle(color: SK.primary),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 8),
+              Obx(() => SkGradientButton(
+                    label: 'Daftar',
+                    loading: _auth.isLoading.value,
+                    onPressed: _submit,
+                  )),
+              const SizedBox(height: 16),
+              Center(
+                child: TextButton(
+                  onPressed: () => Get.offNamed(AppRoutes.login),
+                  child: const Text.rich(
+                    TextSpan(
+                      text: 'Sudah punya akun? ',
+                      style: TextStyle(color: SK.muted, fontSize: 12),
+                      children: [
+                        TextSpan(
+                          text: 'Masuk',
+                          style: TextStyle(color: SK.primary),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              ),
+            ],
           ),
         ),
       ),

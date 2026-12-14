@@ -23,8 +23,16 @@ class DaftarCatatanPage extends GetView<NotesController> {
         ),
         actions: [
           IconButton(
-            tooltip: 'Beranda SehatKu',
-            onPressed: () => Get.toNamed(AppRoutes.home),
+            tooltip: 'Kembali ke Beranda',
+            onPressed: () {
+              // AppRoutes.home sudah dihapus. Kalau ada halaman sebelumnya,
+              // cukup kembali; kalau tidak ada, arahkan ke beranda user.
+              if (Navigator.canPop(context)) {
+                Get.back();
+              } else {
+                Get.offAllNamed(AppRoutes.userHome);
+              }
+            },
             icon: const Icon(Icons.home_outlined),
           ),
           IconButton(
@@ -88,7 +96,7 @@ class DaftarCatatanPage extends GetView<NotesController> {
                 )
               else
                 ...controller.notes.map(
-                  (note) => Card(
+                      (note) => Card(
                     margin: const EdgeInsets.only(bottom: 10),
                     child: ListTile(
                       leading: const CircleAvatar(
@@ -147,7 +155,8 @@ class DaftarCatatanPage extends GetView<NotesController> {
               TextFormField(
                 controller: contentController,
                 maxLines: 3,
-                validator: (v) => FormValidators.validateRequired(v, 'Isi catatan'),
+                validator: (v) =>
+                    FormValidators.validateRequired(v, 'Isi catatan'),
                 decoration: const InputDecoration(
                   labelText: 'Isi Catatan',
                   border: OutlineInputBorder(),
@@ -167,21 +176,21 @@ class DaftarCatatanPage extends GetView<NotesController> {
               onPressed: submitting
                   ? null
                   : () async {
-                      if (!(formKey.currentState?.validate() ?? false)) return;
-                      final ok = await controller.addNote(
-                        title: titleController.text,
-                        content: contentController.text,
-                      );
-                      if (ok && dialogContext.mounted) {
-                        Navigator.pop(dialogContext);
-                      }
-                    },
+                if (!(formKey.currentState?.validate() ?? false)) return;
+                final ok = await controller.addNote(
+                  title: titleController.text,
+                  content: contentController.text,
+                );
+                if (ok && dialogContext.mounted) {
+                  Navigator.pop(dialogContext);
+                }
+              },
               child: submitting
                   ? const SizedBox(
-                      height: 16,
-                      width: 16,
-                      child: CircularProgressIndicator(strokeWidth: 2),
-                    )
+                height: 16,
+                width: 16,
+                child: CircularProgressIndicator(strokeWidth: 2),
+              )
                   : const Text('Simpan'),
             );
           }),

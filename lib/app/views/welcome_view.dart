@@ -50,10 +50,10 @@ class _WelcomeViewState extends State<WelcomeView>
   late final List<Animation<double>> _chips;
 
   Animation<double> _iv(
-    double begin,
-    double end, [
-    Curve curve = Curves.easeOutCubic,
-  ]) {
+      double begin,
+      double end, [
+        Curve curve = Curves.easeOutCubic,
+      ]) {
     return CurvedAnimation(
       parent: _intro,
       curve: Interval(begin, end, curve: curve),
@@ -99,7 +99,10 @@ class _WelcomeViewState extends State<WelcomeView>
 
   void _start() {
     HapticFeedback.lightImpact();
-    Get.offAllNamed(AppRoutes.home);
+    // AppRoutes.home sudah dihapus, jadi diarahkan ke beranda user.
+    // Kalau halaman Welcome ini juga dipakai admin/dokter, ganti tujuannya
+    // sesuai role (AppRoutes.adminHome / AppRoutes.dokterHome).
+    Get.offAllNamed(AppRoutes.userHome);
   }
 
   // Muncul: fade + naik
