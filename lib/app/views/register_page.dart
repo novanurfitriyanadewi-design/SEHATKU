@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:get/get.dart';
 
 import '../controllers/auth_controller.dart';
@@ -52,13 +53,13 @@ class _RegisterPageState extends State<RegisterPage> {
   }
 
   Widget _eye(bool obscured, VoidCallback onTap) => IconButton(
-        onPressed: onTap,
-        icon: Icon(
-          obscured ? Icons.visibility_outlined : Icons.visibility_off_outlined,
-          color: SK.muted,
-          size: 20,
-        ),
-      );
+    onPressed: onTap,
+    icon: Icon(
+      obscured ? Icons.visibility_outlined : Icons.visibility_off_outlined,
+      color: SK.muted,
+      size: 20,
+    ),
+  );
 
   @override
   Widget build(BuildContext context) {
@@ -106,17 +107,14 @@ class _RegisterPageState extends State<RegisterPage> {
               const SizedBox(height: 12),
               SkField(
                 label: 'Usia',
-                hint: '24',
+                hint: 'Contoh: 24',
                 controller: _usia,
                 keyboardType: TextInputType.number,
-                suffix: const Padding(
-                  padding: EdgeInsets.only(right: 20),
-                  child: Center(
-                    widthFactor: 1,
-                    child: Text('tahun',
-                        style: TextStyle(fontSize: 12, color: SK.muted)),
-                  ),
-                ),
+                inputFormatters: [
+                  FilteringTextInputFormatter.digitsOnly,
+                  LengthLimitingTextInputFormatter(2),
+                ],
+                suffixText: 'tahun',
                 validator: (v) {
                   final text = (v ?? '').trim();
                   if (text.isEmpty) return null; // Usia opsional jika kosong
@@ -142,7 +140,7 @@ class _RegisterPageState extends State<RegisterPage> {
                 obscure: _obscure1,
                 suffix: _eye(
                   _obscure1,
-                  () => setState(() => _obscure1 = !_obscure1),
+                      () => setState(() => _obscure1 = !_obscure1),
                 ),
                 validator: FormValidators.validatePassword,
               ),
@@ -156,7 +154,7 @@ class _RegisterPageState extends State<RegisterPage> {
                 onSubmitted: (_) => _submit(),
                 suffix: _eye(
                   _obscure2,
-                  () => setState(() => _obscure2 = !_obscure2),
+                      () => setState(() => _obscure2 = !_obscure2),
                 ),
                 validator: (v) =>
                     FormValidators.validateConfirmPassword(v, _password.text),
@@ -187,10 +185,10 @@ class _RegisterPageState extends State<RegisterPage> {
               ),
               const SizedBox(height: 8),
               Obx(() => SkGradientButton(
-                    label: 'Daftar',
-                    loading: _auth.isLoading.value,
-                    onPressed: _submit,
-                  )),
+                label: 'Daftar',
+                loading: _auth.isLoading.value,
+                onPressed: _submit,
+              )),
               const SizedBox(height: 16),
               Center(
                 child: TextButton(

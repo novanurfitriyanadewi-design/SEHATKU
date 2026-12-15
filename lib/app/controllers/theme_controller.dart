@@ -3,18 +3,23 @@ import 'package:get/get.dart';
 import 'package:get_storage/get_storage.dart';
 
 class ThemeController extends GetxController {
-  final GetStorage _box = GetStorage();
-  final RxBool isDark = false.obs;
+  static const _key = 'isDark';
+  static ThemeController get to => Get.find<ThemeController>();
+
+  final _box = GetStorage();
+  final isDark = false.obs;
+
+  ThemeMode get mode => isDark.value ? ThemeMode.dark : ThemeMode.light;
 
   @override
   void onInit() {
     super.onInit();
-    isDark.value = _box.read('darkMode') ?? false;
+    isDark.value = _box.read<bool>(_key) ?? false;
   }
 
-  void toggleTheme(bool value) {
-    isDark.value = value;
-    _box.write('darkMode', value);
-    Get.changeThemeMode(value ? ThemeMode.dark : ThemeMode.light);
+  void setDark(bool v) {
+    isDark.value = v;
+    _box.write(_key, v);
+    Get.changeThemeMode(mode);
   }
 }

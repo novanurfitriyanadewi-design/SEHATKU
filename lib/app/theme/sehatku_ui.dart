@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'app_colors.dart';
 
-/// Design token Sehatku (diambil dari config Tailwind di Stitch).
+/// Design token Sehatku (diambil dari config Tailwind di Stitch & mendukung Dark Mode).
 class SK {
   static const blueStart = Color(0xFF1F5BC0);
   static const blueEnd = Color(0xFF2B6ED8);
@@ -15,6 +17,33 @@ class SK {
   static const success = Color(0xFF15803D);
 
   static const gradient = LinearGradient(colors: [blueStart, blueEnd]);
+
+  static bool isDark(BuildContext context) =>
+      Theme.of(context).brightness == Brightness.dark;
+
+  static Color canvasOf(BuildContext context) =>
+      isDark(context) ? AppColors.darkBackground : canvas;
+
+  static Color washOf(BuildContext context) =>
+      isDark(context) ? const Color(0xFF0A1322) : wash;
+
+  static Color navyOf(BuildContext context) =>
+      isDark(context) ? AppColors.darkText : navy;
+
+  static Color mutedOf(BuildContext context) =>
+      isDark(context) ? AppColors.darkMuted : muted;
+
+  static Color cardBgOf(BuildContext context) =>
+      isDark(context) ? AppColors.darkCard : Colors.white;
+
+  static Color cardBorderOf(BuildContext context) =>
+      isDark(context) ? AppColors.darkBorder : Colors.white;
+
+  static Color outlineOf(BuildContext context) =>
+      isDark(context) ? AppColors.darkBorder : outline;
+
+  static List<BoxShadow> cardShadowOf(BuildContext context) =>
+      isDark(context) ? const [] : cardShadow;
 
   static List<BoxShadow> get cardShadow => [
         BoxShadow(
@@ -35,19 +64,27 @@ class SK {
       ];
 
   /// Dekorasi input bentuk pill seperti di desain.
-  static InputDecoration inputDecoration(String hint, {Widget? suffix}) {
+  static InputDecoration inputDecoration(String hint,
+      {Widget? suffix, BuildContext? context}) {
+    final dark = context != null ? isDark(context) : false;
+    final fill =
+        dark ? const Color(0xFF223250) : Colors.white.withValues(alpha: 0.9);
+    final borderCol = dark ? AppColors.darkBorder : outline;
+    final hintCol = dark ? AppColors.darkMuted : muted;
+
     OutlineInputBorder border(Color c) => OutlineInputBorder(
           borderRadius: BorderRadius.circular(28),
           borderSide: BorderSide(color: c),
         );
     return InputDecoration(
       hintText: hint,
-      hintStyle: const TextStyle(color: muted, fontSize: 14),
+      hintStyle: TextStyle(color: hintCol, fontSize: 14),
+      floatingLabelBehavior: FloatingLabelBehavior.never,
       filled: true,
-      fillColor: Colors.white.withValues(alpha: 0.9),
+      fillColor: fill,
       contentPadding: const EdgeInsets.symmetric(horizontal: 20, vertical: 14),
       suffixIcon: suffix,
-      enabledBorder: border(outline),
+      enabledBorder: border(borderCol),
       focusedBorder: border(primary),
       errorBorder: border(Colors.red.shade400),
       focusedErrorBorder: border(Colors.red.shade400),
@@ -62,16 +99,19 @@ class SkPage extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final bgCanvas = SK.canvasOf(context);
+    final bgWash = SK.washOf(context);
+
     return Scaffold(
-      backgroundColor: SK.canvas,
+      backgroundColor: bgCanvas,
       body: Container(
         width: double.infinity,
         height: double.infinity,
-        decoration: const BoxDecoration(
+        decoration: BoxDecoration(
           gradient: LinearGradient(
             begin: Alignment.topCenter,
             end: Alignment.bottomCenter,
-            colors: [SK.wash, SK.canvas, SK.canvas],
+            colors: [bgWash, bgCanvas, bgCanvas],
           ),
         ),
         child: SafeArea(child: child),
@@ -86,6 +126,8 @@ class SkBackButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final dark = SK.isDark(context);
+    final bg = dark ? AppColors.darkCard : Colors.white.withValues(alpha: 0.85);
     return InkWell(
       customBorder: const CircleBorder(),
       onTap: onTap ?? () => Navigator.of(context).maybePop(),
@@ -94,10 +136,12 @@ class SkBackButton extends StatelessWidget {
         height: 44,
         decoration: BoxDecoration(
           shape: BoxShape.circle,
-          color: Colors.white.withValues(alpha: 0.85),
-          boxShadow: SK.cardShadow,
+          color: bg,
+          border: Border.all(
+              color: dark ? AppColors.darkBorder : Colors.white),
+          boxShadow: dark ? [] : SK.cardShadow,
         ),
-        child: const Icon(Icons.arrow_back, color: SK.navy, size: 22),
+        child: Icon(Icons.arrow_back, color: SK.navyOf(context), size: 22),
       ),
     );
   }
@@ -151,7 +195,7 @@ class SkGradientButton extends StatelessWidget {
       width: double.infinity,
       decoration: BoxDecoration(
         gradient: disabled ? null : SK.gradient,
-        color: disabled ? SK.muted.withValues(alpha: 0.3) : null,
+        color: disabled ? SK.mutedOf(context).withValues(alpha: 0.3) : null,
         borderRadius: BorderRadius.circular(999),
         boxShadow: disabled ? null : SK.pillShadow,
       ),
@@ -199,6 +243,8 @@ class SkField extends StatelessWidget {
   final TextInputAction? textInputAction;
   final String? Function(String?)? validator;
   final Widget? suffix;
+  final String? suffixText; // contoh: "tahun"
+  final List<TextInputFormatter>? inputFormatters;
   final ValueChanged<String>? onSubmitted;
 
   const SkField({
@@ -211,6 +257,8 @@ class SkField extends StatelessWidget {
     this.textInputAction = TextInputAction.next,
     this.validator,
     this.suffix,
+    this.suffixText,
+    this.inputFormatters,
     this.onSubmitted,
   });
 
@@ -223,10 +271,10 @@ class SkField extends StatelessWidget {
           padding: const EdgeInsets.only(bottom: 6),
           child: Text(
             label,
-            style: const TextStyle(
+            style: TextStyle(
               fontSize: 12,
               fontWeight: FontWeight.w600,
-              color: SK.navy,
+              color: SK.navyOf(context),
             ),
           ),
         ),
@@ -235,11 +283,14 @@ class SkField extends StatelessWidget {
           obscureText: obscure,
           keyboardType: keyboardType,
           textInputAction: textInputAction,
+          inputFormatters: inputFormatters,
           validator: validator,
           onFieldSubmitted: onSubmitted,
-          style: const TextStyle(fontSize: 14, color: SK.navy),
-          decoration: SK.inputDecoration(hint, suffix: suffix).copyWith(
-            labelText: label,
+          style: TextStyle(fontSize: 14, color: SK.navyOf(context)),
+          decoration:
+              SK.inputDecoration(hint, suffix: suffix, context: context).copyWith(
+            suffixText: suffixText,
+            suffixStyle: TextStyle(fontSize: 14, color: SK.mutedOf(context)),
           ),
         ),
       ],

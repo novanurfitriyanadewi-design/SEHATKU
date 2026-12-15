@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:get/get.dart';
 
 import '../controllers/auth_controller.dart';
@@ -56,6 +57,13 @@ class _RegisterDokterPageState extends State<RegisterDokterPage> {
     );
   }
 
+  BoxDecoration get _cardDecoration => BoxDecoration(
+    color: Colors.white.withValues(alpha: 0.75),
+    borderRadius: BorderRadius.circular(28),
+    border: Border.all(color: Colors.white),
+    boxShadow: SK.cardShadow,
+  );
+
   @override
   Widget build(BuildContext context) {
     return SkPage(
@@ -75,26 +83,26 @@ class _RegisterDokterPageState extends State<RegisterDokterPage> {
                 ],
               ),
               const SizedBox(height: 16),
-              const Text('Daftar sebagai Tenaga Kesehatan',
-                  style: TextStyle(
-                      fontSize: 22,
-                      fontWeight: FontWeight.w700,
-                      color: SK.navy,
-                      letterSpacing: -0.25)),
+              const Text(
+                'Daftar sebagai Tenaga Kesehatan',
+                style: TextStyle(
+                  fontSize: 22,
+                  fontWeight: FontWeight.w700,
+                  color: SK.navy,
+                  letterSpacing: -0.25,
+                ),
+              ),
               const SizedBox(height: 4),
-              const Text('Lengkapi data praktik dan dokumen STR Anda.',
-                  style: TextStyle(fontSize: 14, color: SK.muted)),
+              const Text(
+                'Lengkapi data praktik dan dokumen STR Anda.',
+                style: TextStyle(fontSize: 14, color: SK.muted),
+              ),
               const SizedBox(height: 16),
 
               // Card form
               Container(
                 padding: const EdgeInsets.all(16),
-                decoration: BoxDecoration(
-                  color: Colors.white.withValues(alpha: 0.75),
-                  borderRadius: BorderRadius.circular(28),
-                  border: Border.all(color: Colors.white),
-                  boxShadow: SK.cardShadow,
-                ),
+                decoration: _cardDecoration,
                 child: Column(
                   children: [
                     SkField(
@@ -118,8 +126,7 @@ class _RegisterDokterPageState extends State<RegisterDokterPage> {
                       controller: _password,
                       obscure: _obscure,
                       suffix: IconButton(
-                        onPressed: () =>
-                            setState(() => _obscure = !_obscure),
+                        onPressed: () => setState(() => _obscure = !_obscure),
                         icon: Icon(
                           _obscure
                               ? Icons.visibility_outlined
@@ -138,6 +145,7 @@ class _RegisterDokterPageState extends State<RegisterDokterPage> {
                       hint: '3121100123456789',
                       controller: _str,
                       keyboardType: TextInputType.number,
+                      inputFormatters: [FilteringTextInputFormatter.digitsOnly],
                       validator: (v) {
                         final s = (v ?? '').trim();
                         if (s.isEmpty) return 'Nomor STR wajib diisi';
@@ -163,26 +171,27 @@ class _RegisterDokterPageState extends State<RegisterDokterPage> {
               // Upload (placeholder)
               Container(
                 padding: const EdgeInsets.all(16),
-                decoration: BoxDecoration(
-                  color: Colors.white.withValues(alpha: 0.75),
-                  borderRadius: BorderRadius.circular(28),
-                  border: Border.all(color: Colors.white),
-                  boxShadow: SK.cardShadow,
-                ),
+                decoration: _cardDecoration,
                 child: Row(
                   children: [
                     Expanded(
                       child: _uploadBox(
-                          Icons.add_a_photo_outlined, 'Unggah foto', () {
-                        // Image picker placeholder
-                      }),
+                        Icons.add_a_photo_outlined,
+                        'Unggah foto',
+                            () {
+                          // Image picker placeholder
+                        },
+                      ),
                     ),
                     const SizedBox(width: 8),
                     Expanded(
                       child: _uploadBox(
-                          Icons.upload_file, 'Unggah dokumen STR', () {
-                        // File picker placeholder
-                      }),
+                        Icons.upload_file,
+                        'Unggah dokumen STR',
+                            () {
+                          // File picker placeholder
+                        },
+                      ),
                     ),
                   ],
                 ),
@@ -192,7 +201,7 @@ class _RegisterDokterPageState extends State<RegisterDokterPage> {
               // Info banner
               Container(
                 padding:
-                    const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+                const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
                 decoration: BoxDecoration(
                   color: SK.primaryContainer.withValues(alpha: 0.8),
                   borderRadius: BorderRadius.circular(24),
@@ -214,10 +223,10 @@ class _RegisterDokterPageState extends State<RegisterDokterPage> {
               ),
               const SizedBox(height: 16),
               Obx(() => SkGradientButton(
-                    label: 'Kirim Pendaftaran',
-                    loading: _auth.isLoading.value,
-                    onPressed: _submit,
-                  )),
+                label: 'Kirim Pendaftaran',
+                loading: _auth.isLoading.value,
+                onPressed: _submit,
+              )),
               const SizedBox(height: 8),
               Center(
                 child: TextButton(
@@ -228,8 +237,9 @@ class _RegisterDokterPageState extends State<RegisterDokterPage> {
                       style: TextStyle(color: SK.muted, fontSize: 12),
                       children: [
                         TextSpan(
-                            text: 'Masuk',
-                            style: TextStyle(color: SK.primary)),
+                          text: 'Masuk',
+                          style: TextStyle(color: SK.primary),
+                        ),
                       ],
                     ),
                   ),
@@ -248,9 +258,14 @@ class _RegisterDokterPageState extends State<RegisterDokterPage> {
       children: [
         const Padding(
           padding: EdgeInsets.only(bottom: 6),
-          child: Text('Spesialis',
-              style: TextStyle(
-                  fontSize: 12, fontWeight: FontWeight.w600, color: SK.navy)),
+          child: Text(
+            'Spesialis',
+            style: TextStyle(
+              fontSize: 12,
+              fontWeight: FontWeight.w600,
+              color: SK.navy,
+            ),
+          ),
         ),
         DropdownButtonFormField<String>(
           initialValue: _spesialis,
@@ -281,12 +296,15 @@ class _RegisterDokterPageState extends State<RegisterDokterPage> {
           children: [
             Icon(icon, size: 24, color: SK.primary),
             const SizedBox(height: 4),
-            Text(label,
-                textAlign: TextAlign.center,
-                style: const TextStyle(
-                    fontSize: 11,
-                    fontWeight: FontWeight.w600,
-                    color: SK.onPrimaryContainer)),
+            Text(
+              label,
+              textAlign: TextAlign.center,
+              style: const TextStyle(
+                fontSize: 11,
+                fontWeight: FontWeight.w600,
+                color: SK.onPrimaryContainer,
+              ),
+            ),
           ],
         ),
       ),

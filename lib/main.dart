@@ -1,3 +1,4 @@
+
 import 'package:firebase_core/firebase_core.dart';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
@@ -13,18 +14,23 @@ import 'firebase_options.dart';
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
 
-  // Inisialisasi Firebase sesuai platform (Android, Web, iOS, dll)
+  // Inisialisasi Firebase
   if (Firebase.apps.isEmpty) {
     await Firebase.initializeApp(
       options: DefaultFirebaseOptions.currentPlatform,
     );
   }
 
+  // Inisialisasi GetStorage
   await GetStorage.init();
+
+  // Inisialisasi Auth Controller
   final authController = Get.put(AuthController(), permanent: true);
   await authController.loadToken();
 
-  final themeController = Get.put(ThemeController());
+  // Inisialisasi Theme Controller
+  final themeController = Get.put(ThemeController(), permanent: true);
+
   runApp(
     SehatKuApp(
       themeController: themeController,
@@ -36,6 +42,7 @@ Future<void> main() async {
 class SehatKuApp extends StatelessWidget {
   final ThemeController themeController;
   final String initialRoute;
+
   const SehatKuApp({
     super.key,
     required this.themeController,
@@ -44,45 +51,96 @@ class SehatKuApp extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Obx(() => GetMaterialApp(
-          debugShowCheckedModeBanner: false,
-          title: 'SehatKu',
-          initialRoute: initialRoute,
-          getPages: AppPages.pages,
-          themeMode:
-              themeController.isDark.value ? ThemeMode.dark : ThemeMode.light,
-          theme: ThemeData(
-            useMaterial3: true,
+    return Obx(
+          () => GetMaterialApp(
+        debugShowCheckedModeBanner: false,
+        title: 'SehatKu',
+        initialRoute: initialRoute,
+        getPages: AppPages.pages,
+
+        // Pengaturan tema global
+        themeMode: themeController.isDark.value
+            ? ThemeMode.dark
+            : ThemeMode.light,
+
+        // LIGHT THEME
+        theme: ThemeData(
+          useMaterial3: true,
+          brightness: Brightness.light,
+          scaffoldBackgroundColor: AppColors.background,
+
+          colorScheme: ColorScheme.fromSeed(
+            seedColor: AppColors.primary,
             brightness: Brightness.light,
-            scaffoldBackgroundColor: AppColors.background,
-            colorScheme: ColorScheme.fromSeed(
-              seedColor: AppColors.primary,
-              brightness: Brightness.light,
-              surface: Colors.white,
-            ),
-            appBarTheme: const AppBarTheme(
-              backgroundColor: AppColors.background,
-              foregroundColor: AppColors.navy,
-              elevation: 0,
-            ),
-            cardColor: Colors.white,
+            surface: Colors.white,
+            onSurface: AppColors.navy,
           ),
-          darkTheme: ThemeData(
-            useMaterial3: true,
+
+          appBarTheme: const AppBarTheme(
+            backgroundColor: AppColors.background,
+            foregroundColor: AppColors.navy,
+            elevation: 0,
+          ),
+
+          cardTheme: CardThemeData(
+            color: Colors.white,
+            elevation: 2,
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(16),
+            ),
+          ),
+
+          dialogTheme: DialogThemeData(
+            backgroundColor: Colors.white,
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(24),
+            ),
+          ),
+
+          bottomSheetTheme: const BottomSheetThemeData(
+            backgroundColor: Colors.white,
+          ),
+        ),
+
+        // DARK THEME
+        darkTheme: ThemeData(
+          useMaterial3: true,
+          brightness: Brightness.dark,
+          scaffoldBackgroundColor: AppColors.darkBackground,
+
+          colorScheme: ColorScheme.fromSeed(
+            seedColor: AppColors.darkPrimary,
             brightness: Brightness.dark,
-            scaffoldBackgroundColor: AppColors.darkBackground,
-            colorScheme: ColorScheme.fromSeed(
-              seedColor: AppColors.darkPrimary,
-              brightness: Brightness.dark,
-              surface: AppColors.darkCard,
-            ),
-            appBarTheme: const AppBarTheme(
-              backgroundColor: AppColors.darkBackground,
-              foregroundColor: Colors.white,
-              elevation: 0,
-            ),
-            cardColor: AppColors.darkCard,
+            surface: AppColors.darkCard,
+            onSurface: AppColors.darkText,
           ),
-        ));
+
+          appBarTheme: const AppBarTheme(
+            backgroundColor: AppColors.darkBackground,
+            foregroundColor: AppColors.darkText,
+            elevation: 0,
+          ),
+
+          cardTheme: CardThemeData(
+            color: AppColors.darkCard,
+            elevation: 0,
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(16),
+            ),
+          ),
+
+          dialogTheme: DialogThemeData(
+            backgroundColor: AppColors.darkCard,
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(24),
+            ),
+          ),
+
+          bottomSheetTheme: const BottomSheetThemeData(
+            backgroundColor: AppColors.darkCard,
+          ),
+        ),
+      ),
+    );
   }
 }
