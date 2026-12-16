@@ -7,7 +7,6 @@ import '../../controllers/auth_controller.dart';
 import 'admin_dokter_page.dart';
 import 'admin_konsultasi_page.dart';
 import 'admin_pengguna_page.dart';
-import 'package:sehatku/app/widgets/floating_nav_bar.dart';
 
 // ====== Warna ======
 class _C {
@@ -23,17 +22,16 @@ class _C {
 
 /// Font Plus Jakarta Sans
 TextStyle _t(
-    double size, {
-      FontWeight w = FontWeight.w500,
-      Color color = _C.navy,
-      double? height,
-    }) =>
-    GoogleFonts.plusJakartaSans(
-      fontSize: size,
-      fontWeight: w,
-      color: color,
-      height: height,
-    );
+  double size, {
+  FontWeight w = FontWeight.w500,
+  Color color = _C.navy,
+  double? height,
+}) => GoogleFonts.plusJakartaSans(
+  fontSize: size,
+  fontWeight: w,
+  color: color,
+  height: height,
+);
 
 /// Dashboard Admin SehatKu.
 class AdminHomePage extends StatefulWidget {
@@ -50,7 +48,24 @@ class _AdminHomePageState extends State<AdminHomePage> {
   int _index = 0;
 
   late final Stream<QuerySnapshot<Map<String, dynamic>>> _usersStream =
-  FirebaseFirestore.instance.collection('users').snapshots();
+      FirebaseFirestore.instance.collection('users').snapshots();
+  late final Stream<QuerySnapshot<Map<String, dynamic>>> _konsultasiStream =
+      FirebaseFirestore.instance.collection('konsultasi').snapshots();
+
+  bool _isHariIni(Map<String, dynamic> data) {
+    final raw = data['tanggal'] ?? data['jadwal'];
+    DateTime? dt;
+    if (raw is Timestamp) {
+      dt = raw.toDate();
+    } else if (raw is DateTime) {
+      dt = raw;
+    } else if (raw is String) {
+      dt = DateTime.tryParse(raw);
+    }
+    if (dt == null) return false;
+    final now = DateTime.now();
+    return dt.year == now.year && dt.month == now.month && dt.day == now.day;
+  }
 
   @override
   void dispose() {
@@ -60,10 +75,9 @@ class _AdminHomePageState extends State<AdminHomePage> {
 
   Future<void> _setStatus(String uid, String status) async {
     try {
-      await FirebaseFirestore.instance
-          .collection('users')
-          .doc(uid)
-          .update({'status': status});
+      await FirebaseFirestore.instance.collection('users').doc(uid).update({
+        'status': status,
+      });
       Get.snackbar(
         status == 'active' ? 'Disetujui' : 'Ditolak',
         status == 'active'
@@ -78,8 +92,11 @@ class _AdminHomePageState extends State<AdminHomePage> {
   void _scrollToPending() {
     final ctx = _pendingKey.currentContext;
     if (ctx != null) {
-      Scrollable.ensureVisible(ctx,
-          duration: const Duration(milliseconds: 400), curve: Curves.easeOut);
+      Scrollable.ensureVisible(
+        ctx,
+        duration: const Duration(milliseconds: 400),
+        curve: Curves.easeOut,
+      );
     }
   }
 
@@ -101,8 +118,9 @@ class _AdminHomePageState extends State<AdminHomePage> {
         ),
         actions: [
           TextButton(
-              onPressed: Get.back,
-              child: Text('Tutup', style: _t(13, w: FontWeight.w700))),
+            onPressed: Get.back,
+            child: Text('Tutup', style: _t(13, w: FontWeight.w700)),
+          ),
         ],
       ),
     );
@@ -122,134 +140,164 @@ class _AdminHomePageState extends State<AdminHomePage> {
             : _index == 4
             ? const Center(child: Text('Halaman Profil'))
             : StreamBuilder(
-        stream: _usersStream,
-        builder: (context, snap) {
-            if (snap.hasError) {
-              return Center(
-                child: Text('Gagal memuat data:\n${snap.error}',
-                    textAlign: TextAlign.center,
-                    style: _t(13, color: _C.grey)),
-              );
-            }
-            if (!snap.hasData) {
-              return const Center(child: CircularProgressIndicator());
-            }
+                stream: _usersStream,
+                builder: (context, snap) {
+                  if (snap.hasError) {
+                    return Center(
+                      child: Text(
+                        'Gagal memuat data:\n${snap.error}',
+                        textAlign: TextAlign.center,
+                        style: _t(13, color: _C.grey),
+                      ),
+                    );
+                  }
+                  if (!snap.hasData) {
+                    return const Center(child: CircularProgressIndicator());
+                  }
 
-            final docs = snap.data!.docs;
-            int totalUsers = 0, activeUsers = 0;
-            int totalDokter = 0, activeDokter = 0;
-            final pending = <QueryDocumentSnapshot<Map<String, dynamic>>>[];
-            for (final doc in docs) {
-              final data = doc.data();
-              final role = data['role']?.toString();
-              final status = data['status']?.toString();
-              if (role == 'user') {
-                totalUsers++;
-                if (status == 'active') activeUsers++;
-              } else if (role == 'dokter') {
-                totalDokter++;
-                if (status == 'active') activeDokter++;
-                if (status == 'pending') pending.add(doc);
-              }
-            }
+                  final docs = snap.data!.docs;
+                  int totalUsers = 0, activeUsers = 0;
+                  int totalDokter = 0, activeDokter = 0;
+                  final pending =
+                      <QueryDocumentSnapshot<Map<String, dynamic>>>[];
+                  for (final doc in docs) {
+                    final data = doc.data();
+                    final role = data['role']?.toString();
+                    final status = data['status']?.toString();
+                    if (role == 'user') {
+                      totalUsers++;
+                      if (status == 'active') activeUsers++;
+                    } else if (role == 'dokter') {
+                      totalDokter++;
+                      if (status == 'active') activeDokter++;
+                      if (status == 'pending') pending.add(doc);
+                    }
+                  }
 
-            final sw = MediaQuery.of(context).size.width;
-            final h = sw >= 1100 ? 32.0 : (sw >= 700 ? 24.0 : 16.0);
+                  final sw = MediaQuery.of(context).size.width;
+                  final h = sw >= 1100 ? 32.0 : (sw >= 700 ? 24.0 : 16.0);
 
-            return Align(
-              alignment: Alignment.topCenter,
-              child: ConstrainedBox(
-                constraints: const BoxConstraints(maxWidth: double.infinity),
-                child: ListView(
-                  controller: _scroll,
-                  padding: EdgeInsets.fromLTRB(h, 14, h, 24),
-                  children: [
-                    _buildHeader(pending.length),
-                    const SizedBox(height: 16),
-                    _buildBanner(pending.length),
-                    const SizedBox(height: 22),
-                    _buildSectionTitle(
-                        'Ringkasan Dashboard', 'Diperbarui hari ini'),
-                    const SizedBox(height: 12),
-                    _buildStatGrid([
-                      _Stat(
-                        icon: Icons.people_alt_outlined,
-                        color: _C.blue,
-                        badge: 'Pengguna',
-                        value: '$totalUsers',
-                        label: 'Total Pengguna',
-                        caption: '$activeUsers akun aktif',
+                  return Align(
+                    alignment: Alignment.topCenter,
+                    child: ConstrainedBox(
+                      constraints: const BoxConstraints(
+                        maxWidth: double.infinity,
                       ),
-                      _Stat(
-                        icon: Icons.medical_services_outlined,
-                        color: _C.teal,
-                        badge: 'Terdaftar',
-                        value: '$totalDokter',
-                        label: 'Total Dokter',
-                        caption: '$activeDokter dokter aktif',
-                      ),
-                      _Stat(
-                        icon: Icons.assignment_late_outlined,
-                        color: _C.orange,
-                        badge: 'Pending',
-                        value: '${pending.length}',
-                        label: 'Menunggu Persetujuan',
-                        caption: 'Perlu tinjauan STR',
-                      ),
-                      const _Stat(
-                        icon: Icons.calendar_month_outlined,
-                        color: _C.blue,
-                        badge: 'Hari ini',
-                        value: '0', // TODO: hubungkan ke data konsultasi
-                        label: 'Jadwal Konsultasi',
-                        caption: 'Belum ada sesi',
-                      ),
-                    ]),
-                    const SizedBox(height: 22),
-                    Container(
-                      key: _pendingKey,
-                      child: _buildSectionTitle(
-                        'Persetujuan Dokter',
-                        'Lihat Semua',
-                        subtitle: 'Pendaftaran tenaga medis baru',
-                        actionColor: _C.blue,
+                      child: ListView(
+                        controller: _scroll,
+                        padding: EdgeInsets.fromLTRB(h, 14, h, 24),
+                        children: [
+                          _buildHeader(pending.length),
+                          const SizedBox(height: 16),
+                          _buildBanner(pending.length),
+                          const SizedBox(height: 22),
+                          _buildSectionTitle(
+                            'Ringkasan Dashboard',
+                            'Diperbarui hari ini',
+                          ),
+                          const SizedBox(height: 12),
+                          StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
+                            stream: _konsultasiStream,
+                            builder: (context, kSnap) {
+                              final kDocs = kSnap.data?.docs ?? const [];
+                              final hariIni = kDocs.where((d) {
+                                final m = d.data();
+                                final status =
+                                    (m['status'] ?? '').toString().toLowerCase();
+                                return status != 'dibatalkan' &&
+                                    status != 'rejected' &&
+                                    _isHariIni(m);
+                              }).length;
+
+                              return _buildStatGrid([
+                                _Stat(
+                                  icon: Icons.people_alt_outlined,
+                                  color: _C.blue,
+                                  badge: 'Pengguna',
+                                  value: '$totalUsers',
+                                  label: 'Total Pengguna',
+                                  caption: '$activeUsers akun aktif',
+                                ),
+                                _Stat(
+                                  icon: Icons.medical_services_outlined,
+                                  color: _C.teal,
+                                  badge: 'Terdaftar',
+                                  value: '$totalDokter',
+                                  label: 'Total Dokter',
+                                  caption: '$activeDokter dokter aktif',
+                                ),
+                                _Stat(
+                                  icon: Icons.assignment_late_outlined,
+                                  color: _C.orange,
+                                  badge: 'Pending',
+                                  value: '${pending.length}',
+                                  label: 'Menunggu Persetujuan',
+                                  caption: 'Perlu tinjauan STR',
+                                ),
+                                _Stat(
+                                  icon: Icons.calendar_month_outlined,
+                                  color: _C.blue,
+                                  badge: 'Hari ini',
+                                  value: '$hariIni',
+                                  label: 'Jadwal Konsultasi',
+                                  caption: hariIni == 0
+                                      ? 'Belum ada sesi'
+                                      : '${kDocs.length} total konsultasi',
+                                ),
+                              ]);
+                            },
+                          ),
+                          const SizedBox(height: 22),
+                          Container(
+                            key: _pendingKey,
+                            child: _buildSectionTitle(
+                              'Persetujuan Dokter',
+                              'Lihat Semua',
+                              subtitle: 'Pendaftaran tenaga medis baru',
+                              actionColor: _C.blue,
+                            ),
+                          ),
+                          const SizedBox(height: 12),
+                          if (pending.isEmpty)
+                            Container(
+                              padding: const EdgeInsets.symmetric(vertical: 28),
+                              alignment: Alignment.center,
+                              decoration: _cardDecoration(),
+                              child: Text(
+                                'Tidak ada pendaftaran dokter yang pending.',
+                                style: _t(12.5, color: _C.grey),
+                              ),
+                            )
+                          else
+                            LayoutBuilder(
+                              builder: (context, c) {
+                                final cols = c.maxWidth >= 1100
+                                    ? 3
+                                    : (c.maxWidth >= 700 ? 2 : 1);
+                                final w = (c.maxWidth - 12 * (cols - 1)) / cols;
+                                return Wrap(
+                                  spacing: 12,
+                                  runSpacing: 12,
+                                  children: pending
+                                      .map(
+                                        (doc) => SizedBox(
+                                          width: w,
+                                          child: _buildDoctorCard(
+                                            doc.id,
+                                            doc.data(),
+                                          ),
+                                        ),
+                                      )
+                                      .toList(),
+                                );
+                              },
+                            ),
+                        ],
                       ),
                     ),
-                    const SizedBox(height: 12),
-                    if (pending.isEmpty)
-                      Container(
-                        padding: const EdgeInsets.symmetric(vertical: 28),
-                        alignment: Alignment.center,
-                        decoration: _cardDecoration(),
-                        child: Text(
-                          'Tidak ada pendaftaran dokter yang pending.',
-                          style: _t(12.5, color: _C.grey),
-                        ),
-                      )
-                    else
-                      LayoutBuilder(builder: (context, c) {
-                        final cols = c.maxWidth >= 1100
-                            ? 3
-                            : (c.maxWidth >= 700 ? 2 : 1);
-                        final w = (c.maxWidth - 12 * (cols - 1)) / cols;
-                        return Wrap(
-                          spacing: 12,
-                          runSpacing: 12,
-                          children: pending
-                              .map((doc) => SizedBox(
-                            width: w,
-                            child:
-                            _buildDoctorCard(doc.id, doc.data()),
-                          ))
-                              .toList(),
-                        );
-                      }),
-                  ],
-                ),
+                  );
+                },
               ),
-            );
-          },
-        ),
       ),
       bottomNavigationBar: _buildBottomNav(),
     );
@@ -286,12 +334,14 @@ class _AdminHomePageState extends State<AdminHomePage> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Obx(() => Text(
-                'Selamat Datang, ${_auth.userName.value ?? 'Admin'}',
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: _t(16, w: FontWeight.w800),
-              )),
+              Obx(
+                () => Text(
+                  'Selamat Datang, ${_auth.userName.value ?? 'Admin'}',
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: _t(16, w: FontWeight.w800),
+                ),
+              ),
               const SizedBox(height: 1),
               Text(
                 'Kelola layanan dan pengguna SehatKu',
@@ -314,8 +364,11 @@ class _AdminHomePageState extends State<AdminHomePage> {
                 shape: BoxShape.circle,
                 border: Border.all(color: _C.border),
               ),
-              child: const Icon(Icons.notifications_none_rounded,
-                  size: 21, color: _C.navy),
+              child: const Icon(
+                Icons.notifications_none_rounded,
+                size: 21,
+                color: _C.navy,
+              ),
             ),
             if (pendingCount > 0)
               Positioned(
@@ -338,8 +391,9 @@ class _AdminHomePageState extends State<AdminHomePage> {
         PopupMenuButton<String>(
           tooltip: 'Akun',
           offset: const Offset(0, 44),
-          shape:
-          RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(14),
+          ),
           onSelected: (_) => _auth.logout(),
           itemBuilder: (_) => [
             PopupMenuItem(
@@ -407,8 +461,10 @@ class _AdminHomePageState extends State<AdminHomePage> {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Container(
-                  padding:
-                  const EdgeInsets.symmetric(horizontal: 11, vertical: 5),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 11,
+                    vertical: 5,
+                  ),
                   decoration: BoxDecoration(
                     color: Colors.white.withValues(alpha: 0.18),
                     borderRadius: BorderRadius.circular(20),
@@ -416,20 +472,28 @@ class _AdminHomePageState extends State<AdminHomePage> {
                   child: Row(
                     mainAxisSize: MainAxisSize.min,
                     children: [
-                      const Icon(Icons.shield_outlined,
-                          size: 13, color: Colors.white),
+                      const Icon(
+                        Icons.shield_outlined,
+                        size: 13,
+                        color: Colors.white,
+                      ),
                       const SizedBox(width: 5),
-                      Text('Panel Kontrol SehatKu',
-                          style: _t(11,
-                              w: FontWeight.w600, color: Colors.white)),
+                      Text(
+                        'Panel Kontrol SehatKu',
+                        style: _t(11, w: FontWeight.w600, color: Colors.white),
+                      ),
                     ],
                   ),
                 ),
                 const SizedBox(height: 12),
                 Text(
                   '$pendingCount Dokter Menunggu\nVerifikasi',
-                  style: _t(19,
-                      w: FontWeight.w800, color: Colors.white, height: 1.25),
+                  style: _t(
+                    19,
+                    w: FontWeight.w800,
+                    color: Colors.white,
+                    height: 1.25,
+                  ),
                 ),
                 const SizedBox(height: 8),
                 Row(
@@ -449,14 +513,19 @@ class _AdminHomePageState extends State<AdminHomePage> {
                         foregroundColor: _C.blue,
                         elevation: 0,
                         padding: const EdgeInsets.symmetric(
-                            horizontal: 16, vertical: 10),
+                          horizontal: 16,
+                          vertical: 10,
+                        ),
                         minimumSize: Size.zero,
                         tapTargetSize: MaterialTapTargetSize.shrinkWrap,
                         shape: RoundedRectangleBorder(
-                            borderRadius: BorderRadius.circular(20)),
+                          borderRadius: BorderRadius.circular(20),
+                        ),
                       ),
-                      child: Text('Lihat State',
-                          style: _t(12, w: FontWeight.w700, color: _C.blue)),
+                      child: Text(
+                        'Lihat State',
+                        style: _t(12, w: FontWeight.w700, color: _C.blue),
+                      ),
                     ),
                   ],
                 ),
@@ -470,11 +539,11 @@ class _AdminHomePageState extends State<AdminHomePage> {
 
   // ---------------- SECTION TITLE ----------------
   Widget _buildSectionTitle(
-      String title,
-      String action, {
-        String? subtitle,
-        Color actionColor = _C.grey,
-      }) {
+    String title,
+    String action, {
+    String? subtitle,
+    Color actionColor = _C.grey,
+  }) {
     return Row(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -497,9 +566,7 @@ class _AdminHomePageState extends State<AdminHomePage> {
             style: _t(
               11.5,
               color: actionColor,
-              w: actionColor == _C.blue
-                  ? FontWeight.w700
-                  : FontWeight.w500,
+              w: actionColor == _C.blue ? FontWeight.w700 : FontWeight.w500,
             ),
           ),
         ),
@@ -509,21 +576,23 @@ class _AdminHomePageState extends State<AdminHomePage> {
 
   // ---------------- STAT GRID ----------------
   Widget _buildStatGrid(List<_Stat> stats) {
-    return LayoutBuilder(builder: (context, c) {
-      final cols = c.maxWidth >= 700 ? 4 : 2;
-      return GridView.builder(
-        shrinkWrap: true,
-        physics: const NeverScrollableScrollPhysics(),
-        itemCount: stats.length,
-        gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
-          crossAxisCount: cols,
-          mainAxisSpacing: 12,
-          crossAxisSpacing: 12,
-          mainAxisExtent: 150,
-        ),
-        itemBuilder: (_, i) => _buildStatCard(stats[i]),
-      );
-    });
+    return LayoutBuilder(
+      builder: (context, c) {
+        final cols = c.maxWidth >= 700 ? 4 : 2;
+        return GridView.builder(
+          shrinkWrap: true,
+          physics: const NeverScrollableScrollPhysics(),
+          itemCount: stats.length,
+          gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
+            crossAxisCount: cols,
+            mainAxisSpacing: 12,
+            crossAxisSpacing: 12,
+            mainAxisExtent: 150,
+          ),
+          itemBuilder: (_, i) => _buildStatCard(stats[i]),
+        );
+      },
+    );
   }
 
   Widget _buildStatCard(_Stat s) {
@@ -545,29 +614,33 @@ class _AdminHomePageState extends State<AdminHomePage> {
                 child: Icon(s.icon, size: 20, color: s.color),
               ),
               Container(
-                padding:
-                const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
+                padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
                 decoration: BoxDecoration(
                   color: s.color.withValues(alpha: 0.10),
                   borderRadius: BorderRadius.circular(10),
                 ),
-                child: Text(s.badge,
-                    style: _t(10.5, w: FontWeight.w700, color: s.color)),
+                child: Text(
+                  s.badge,
+                  style: _t(10.5, w: FontWeight.w700, color: s.color),
+                ),
               ),
             ],
           ),
           const Spacer(),
-          Text(s.value,
-              style: _t(28, w: FontWeight.w800, height: 1.1)),
+          Text(s.value, style: _t(28, w: FontWeight.w800, height: 1.1)),
           const SizedBox(height: 2),
-          Text(s.label,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: _t(12.5, w: FontWeight.w700)),
-          Text(s.caption,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: _t(11, color: _C.grey)),
+          Text(
+            s.label,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: _t(12.5, w: FontWeight.w700),
+          ),
+          Text(
+            s.caption,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: _t(11, color: _C.grey),
+          ),
         ],
       ),
     );
@@ -590,15 +663,19 @@ class _AdminHomePageState extends State<AdminHomePage> {
               CircleAvatar(
                 radius: 25,
                 backgroundColor: _C.blue.withValues(alpha: 0.12),
-                backgroundImage:
-                (foto != null && foto.isNotEmpty) ? NetworkImage(foto) : null,
+                backgroundImage: (foto != null && foto.isNotEmpty)
+                    ? NetworkImage(foto)
+                    : null,
                 child: (foto == null || foto.isEmpty)
                     ? Text(
-                  nama.replaceAll('dr. ', '').trim().isEmpty
-                      ? 'D'
-                      : nama.replaceAll('dr. ', '').trim()[0].toUpperCase(),
-                  style: _t(17, w: FontWeight.w800, color: _C.blue),
-                )
+                        nama.replaceAll('dr. ', '').trim().isEmpty
+                            ? 'D'
+                            : nama
+                                  .replaceAll('dr. ', '')
+                                  .trim()[0]
+                                  .toUpperCase(),
+                        style: _t(17, w: FontWeight.w800, color: _C.blue),
+                      )
                     : null,
               ),
               const SizedBox(width: 12),
@@ -611,22 +688,31 @@ class _AdminHomePageState extends State<AdminHomePage> {
                     Text(v('email'), style: _t(11.5, color: _C.blue)),
                     if (d['spesialis'] != null) ...[
                       const SizedBox(height: 2),
-                      Text(v('spesialis'),
-                          style: _t(11.5, w: FontWeight.w600, color: _C.teal)),
+                      Text(
+                        v('spesialis'),
+                        style: _t(11.5, w: FontWeight.w600, color: _C.teal),
+                      ),
                     ],
                   ],
                 ),
               ),
               Container(
-                padding:
-                const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 10,
+                  vertical: 4,
+                ),
                 decoration: BoxDecoration(
                   color: const Color(0xFFFEF3C7),
                   borderRadius: BorderRadius.circular(12),
                 ),
-                child: Text('Pending',
-                    style: _t(10.5,
-                        w: FontWeight.w700, color: const Color(0xFFB45309))),
+                child: Text(
+                  'Pending',
+                  style: _t(
+                    10.5,
+                    w: FontWeight.w700,
+                    color: const Color(0xFFB45309),
+                  ),
+                ),
               ),
             ],
           ),
@@ -643,7 +729,8 @@ class _AdminHomePageState extends State<AdminHomePage> {
                 Container(width: 1, height: 34, color: _C.border),
                 const SizedBox(width: 12),
                 Expanded(
-                    child: _infoItem('Tempat Praktik', v('tempatPraktik'))),
+                  child: _infoItem('Tempat Praktik', v('tempatPraktik')),
+                ),
               ],
             ),
           ),
@@ -651,25 +738,31 @@ class _AdminHomePageState extends State<AdminHomePage> {
           Row(
             children: [
               Expanded(
-                child: _actionButton('Lihat Detail',
-                    bg: Colors.white,
-                    fg: _C.navy,
-                    border: _C.border,
-                    onTap: () => _showDetail(d)),
+                child: _actionButton(
+                  'Lihat Detail',
+                  bg: Colors.white,
+                  fg: _C.navy,
+                  border: _C.border,
+                  onTap: () => _showDetail(d),
+                ),
               ),
               const SizedBox(width: 8),
               Expanded(
-                child: _actionButton('Setujui',
-                    bg: _C.teal,
-                    fg: Colors.white,
-                    onTap: () => _setStatus(uid, 'active')),
+                child: _actionButton(
+                  'Setujui',
+                  bg: _C.teal,
+                  fg: Colors.white,
+                  onTap: () => _setStatus(uid, 'active'),
+                ),
               ),
               const SizedBox(width: 8),
               Expanded(
-                child: _actionButton('Tolak',
-                    bg: const Color(0xFFFDE8EA),
-                    fg: const Color(0xFFDC2626),
-                    onTap: () => _setStatus(uid, 'rejected')),
+                child: _actionButton(
+                  'Tolak',
+                  bg: const Color(0xFFFDE8EA),
+                  fg: const Color(0xFFDC2626),
+                  onTap: () => _setStatus(uid, 'rejected'),
+                ),
               ),
             ],
           ),
@@ -684,19 +777,23 @@ class _AdminHomePageState extends State<AdminHomePage> {
       children: [
         Text(label, style: _t(10.5, color: _C.grey)),
         const SizedBox(height: 2),
-        Text(value,
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            style: _t(12, w: FontWeight.w700)),
+        Text(
+          value,
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+          style: _t(12, w: FontWeight.w700),
+        ),
       ],
     );
   }
 
-  Widget _actionButton(String text,
-      {required Color bg,
-        required Color fg,
-        required VoidCallback onTap,
-        Color? border}) {
+  Widget _actionButton(
+    String text, {
+    required Color bg,
+    required Color fg,
+    required VoidCallback onTap,
+    Color? border,
+  }) {
     return SizedBox(
       height: 40,
       child: ElevatedButton(
@@ -711,7 +808,10 @@ class _AdminHomePageState extends State<AdminHomePage> {
             side: border != null ? BorderSide(color: border) : BorderSide.none,
           ),
         ),
-        child: Text(text, style: _t(12, w: FontWeight.w700, color: fg)),
+        child: Text(
+          text,
+          style: _t(12, w: FontWeight.w700, color: fg),
+        ),
       ),
     );
   }
@@ -742,16 +842,25 @@ class _AdminHomePageState extends State<AdminHomePage> {
         unselectedLabelStyle: _t(11, w: FontWeight.w500),
         items: const [
           BottomNavigationBarItem(
-              icon: Icon(Icons.dashboard_rounded), label: 'Dashboard'),
+            icon: Icon(Icons.dashboard_rounded),
+            label: 'Dashboard',
+          ),
           BottomNavigationBarItem(
-              icon: Icon(Icons.medical_services_outlined), label: 'Dokter'),
+            icon: Icon(Icons.medical_services_outlined),
+            label: 'Dokter',
+          ),
           BottomNavigationBarItem(
-              icon: Icon(Icons.people_alt_outlined), label: 'Pengguna'),
+            icon: Icon(Icons.people_alt_outlined),
+            label: 'Pengguna',
+          ),
           BottomNavigationBarItem(
-              icon: Icon(Icons.chat_bubble_outline_rounded),
-              label: 'Konsultasi'),
+            icon: Icon(Icons.chat_bubble_outline_rounded),
+            label: 'Konsultasi',
+          ),
           BottomNavigationBarItem(
-              icon: Icon(Icons.person_outline_rounded), label: 'Profil'),
+            icon: Icon(Icons.person_outline_rounded),
+            label: 'Profil',
+          ),
         ],
       ),
     );

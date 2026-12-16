@@ -33,11 +33,8 @@ class LoginGateView extends StatelessWidget {
                 child: Image.asset(
                   'assets/logo.png',
                   fit: BoxFit.contain,
-                  errorBuilder: (_, __, ___) => const Icon(
-                    Icons.favorite,
-                    color: SK.primary,
-                    size: 44,
-                  ),
+                  errorBuilder: (_, _, _) =>
+                      const Icon(Icons.favorite, color: SK.primary, size: 44),
                 ),
               ),
             ),
@@ -58,11 +55,7 @@ class LoginGateView extends StatelessWidget {
             const Text(
               'Pilih opsi di bawah ini untuk melanjutkan ke aplikasi SehatKu.',
               textAlign: TextAlign.center,
-              style: TextStyle(
-                fontSize: 14,
-                color: SK.muted,
-                height: 1.4,
-              ),
+              style: TextStyle(fontSize: 14, color: SK.muted, height: 1.4),
             ),
             const Spacer(),
 
@@ -97,7 +90,11 @@ class LoginGateView extends StatelessWidget {
                 minimumSize: const Size.fromHeight(52),
               ),
               onPressed: () => Get.offAllNamed(AppRoutes.userHome),
-              icon: const Icon(Icons.explore_outlined, color: SK.navy, size: 20),
+              icon: const Icon(
+                Icons.explore_outlined,
+                color: SK.navy,
+                size: 20,
+              ),
               label: const Text(
                 'Nanti Saja (Jelajahi)',
                 style: TextStyle(

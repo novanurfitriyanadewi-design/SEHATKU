@@ -42,10 +42,10 @@ class _DokterPasienPageState extends State<DokterPasienPage> {
   String get uid => FirebaseAuth.instance.currentUser?.uid ?? '';
 
   TextStyle _text(
-      double size, {
-        FontWeight weight = FontWeight.normal,
-        Color color = const Color(0xFF26364A),
-      }) {
+    double size, {
+    FontWeight weight = FontWeight.normal,
+    Color color = const Color(0xFF26364A),
+  }) {
     return GoogleFonts.poppins(
       fontSize: size,
       fontWeight: weight,
@@ -80,11 +80,11 @@ class _DokterPasienPageState extends State<DokterPasienPage> {
 
   /// Contoh hasil: "Siti, 24 th, Perempuan"
   String _patientTitle(Map<String, dynamic> data) {
-    final name =
-    (data['pasienNama'] ?? data['namaPasien'] ?? 'Pasien').toString();
+    final name = (data['pasienNama'] ?? data['namaPasien'] ?? 'Pasien')
+        .toString();
     final age = data['pasienUmur'] ?? data['umur'];
-    final gender =
-    (data['pasienGender'] ?? data['jenisKelamin'] ?? '').toString();
+    final gender = (data['pasienGender'] ?? data['jenisKelamin'] ?? '')
+        .toString();
 
     return [
       name,
@@ -97,8 +97,8 @@ class _DokterPasienPageState extends State<DokterPasienPage> {
       (data['pasienFoto'] ?? data['fotoPasien'] ?? '').toString();
 
   bool _isVideo(Map<String, dynamic> data) {
-    final type =
-    (data['jenis'] ?? data['jenisKonsultasi'] ?? 'chat').toString();
+    final type = (data['jenis'] ?? data['jenisKonsultasi'] ?? 'chat')
+        .toString();
     return type.toLowerCase().contains('video');
   }
 
@@ -133,17 +133,17 @@ class _DokterPasienPageState extends State<DokterPasienPage> {
 
   Future<void> _updateStatus(String id, String status) async {
     try {
-      await FirebaseFirestore.instance
-          .collection(_collection)
-          .doc(id)
-          .update({'status': status});
+      await FirebaseFirestore.instance.collection(_collection).doc(id).update({
+        'status': status,
+      });
 
-      final message = {
-        'terjadwal': 'Permintaan konsultasi diterima.',
-        'dibatalkan': 'Permintaan konsultasi ditolak.',
-        'berlangsung': 'Konsultasi berhasil dimulai.',
-        'selesai': 'Konsultasi telah diselesaikan.',
-      }[status] ??
+      final message =
+          {
+            'terjadwal': 'Permintaan konsultasi diterima.',
+            'dibatalkan': 'Permintaan konsultasi ditolak.',
+            'berlangsung': 'Konsultasi berhasil dimulai.',
+            'selesai': 'Konsultasi telah diselesaikan.',
+          }[status] ??
           'Status konsultasi diperbarui.';
 
       Get.snackbar(
@@ -167,8 +167,10 @@ class _DokterPasienPageState extends State<DokterPasienPage> {
       context: context,
       builder: (context) => AlertDialog(
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
-        title: Text('Tolak permintaan?',
-            style: _text(15, weight: FontWeight.w700)),
+        title: Text(
+          'Tolak permintaan?',
+          style: _text(15, weight: FontWeight.w700),
+        ),
         content: Text(
           'Pasien akan diberi tahu bahwa permintaan konsultasinya ditolak.',
           style: _text(12, color: Colors.grey.shade700),
@@ -180,8 +182,10 @@ class _DokterPasienPageState extends State<DokterPasienPage> {
           ),
           TextButton(
             onPressed: () => Navigator.pop(context, true),
-            child: Text('Tolak',
-                style: _text(12, weight: FontWeight.w700, color: Colors.red)),
+            child: Text(
+              'Tolak',
+              style: _text(12, weight: FontWeight.w700, color: Colors.red),
+            ),
           ),
         ],
       ),
@@ -242,10 +246,7 @@ class _DokterPasienPageState extends State<DokterPasienPage> {
             children: [
               const Icon(Icons.medical_services, color: primary, size: 13),
               const SizedBox(width: 5),
-              Text(
-                'Halaman Dokter',
-                style: _text(10, weight: FontWeight.w600),
-              ),
+              Text('Halaman Dokter', style: _text(10, weight: FontWeight.w600)),
             ],
           ),
         ),
@@ -352,7 +353,7 @@ class _DokterPasienPageState extends State<DokterPasienPage> {
         return ListView.separated(
           padding: const EdgeInsets.fromLTRB(18, 0, 18, 24),
           itemCount: docs.length,
-          separatorBuilder: (_, __) => const SizedBox(height: 12),
+          separatorBuilder: (_, _) => const SizedBox(height: 12),
           itemBuilder: (context, i) => _buildCard(docs[i]),
         );
       },
@@ -401,7 +402,7 @@ class _DokterPasienPageState extends State<DokterPasienPage> {
         border: Border.all(color: border),
         boxShadow: [
           BoxShadow(
-            color: Colors.black.withOpacity(0.03),
+            color: Colors.black.withValues(alpha: 0.03),
             blurRadius: 10,
             offset: const Offset(0, 3),
           ),
@@ -441,10 +442,7 @@ class _DokterPasienPageState extends State<DokterPasienPage> {
                     Wrap(
                       spacing: 6,
                       runSpacing: 4,
-                      children: [
-                        _typeChip(video),
-                        _statusChip(status),
-                      ],
+                      children: [_typeChip(video), _statusChip(status)],
                     ),
                   ],
                 ),
@@ -567,8 +565,11 @@ class _DokterPasienPageState extends State<DokterPasienPage> {
                 ),
                 child: Text(
                   'Terima',
-                  style:
-                  _text(11, weight: FontWeight.w600, color: Colors.white),
+                  style: _text(
+                    11,
+                    weight: FontWeight.w600,
+                    color: Colors.white,
+                  ),
                 ),
               ),
             ),

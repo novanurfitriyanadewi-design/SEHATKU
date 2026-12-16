@@ -86,9 +86,7 @@ class _DokterJadwalPageState extends State<DokterJadwalPage> {
     'Des',
   ];
 
-  final Map<String, List<_Slot>> _slots = {
-    for (final d in _days) d: <_Slot>[],
-  };
+  final Map<String, List<_Slot>> _slots = {for (final d in _days) d: <_Slot>[]};
 
   int _selectedDay = 0;
   bool _chat = true;
@@ -107,10 +105,10 @@ class _DokterJadwalPageState extends State<DokterJadwalPage> {
   List<_Slot> get _currentSlots => _slots[_dayKey]!;
 
   TextStyle _text(
-      double size, {
-        FontWeight weight = FontWeight.normal,
-        Color color = const Color(0xFF26364A),
-      }) {
+    double size, {
+    FontWeight weight = FontWeight.normal,
+    Color color = const Color(0xFF26364A),
+  }) {
     return GoogleFonts.poppins(
       fontSize: size,
       fontWeight: weight,
@@ -153,7 +151,9 @@ class _DokterJadwalPageState extends State<DokterJadwalPage> {
       }
 
       final cuti = data['cuti'];
-      if (cuti is Map && cuti['mulai'] is Timestamp && cuti['selesai'] is Timestamp) {
+      if (cuti is Map &&
+          cuti['mulai'] is Timestamp &&
+          cuti['selesai'] is Timestamp) {
         _leave = DateTimeRange(
           start: (cuti['mulai'] as Timestamp).toDate(),
           end: (cuti['selesai'] as Timestamp).toDate(),
@@ -196,16 +196,13 @@ class _DokterJadwalPageState extends State<DokterJadwalPage> {
 
       await _doctorRef.set({
         'jadwalPraktik': jadwal,
-        'jenisKonsultasi': [
-          if (_chat) 'chat',
-          if (_videoCall) 'video_call',
-        ],
+        'jenisKonsultasi': [if (_chat) 'chat', if (_videoCall) 'video_call'],
         'cuti': _leave == null
             ? FieldValue.delete()
             : {
-          'mulai': Timestamp.fromDate(_leave!.start),
-          'selesai': Timestamp.fromDate(_leave!.end),
-        },
+                'mulai': Timestamp.fromDate(_leave!.start),
+                'selesai': Timestamp.fromDate(_leave!.end),
+              },
         'jadwalDiperbarui': FieldValue.serverTimestamp(),
       }, SetOptions(merge: true));
 
@@ -268,7 +265,7 @@ class _DokterJadwalPageState extends State<DokterJadwalPage> {
     }
 
     final overlap = _currentSlots.any(
-          (s) => slot.startMin < s.endMin && slot.endMin > s.startMin,
+      (s) => slot.startMin < s.endMin && slot.endMin > s.startMin,
     );
     if (overlap) {
       Get.snackbar(
@@ -463,7 +460,7 @@ class _DokterJadwalPageState extends State<DokterJadwalPage> {
             Switch(
               value: s.active,
               onChanged: (v) => setState(() => s.active = v),
-              activeColor: Colors.white,
+              activeThumbColor: Colors.white,
               activeTrackColor: primary,
               inactiveThumbColor: Colors.white,
               inactiveTrackColor: const Color(0xFFD5DEEA),
@@ -486,8 +483,11 @@ class _DokterJadwalPageState extends State<DokterJadwalPage> {
       ),
       child: Column(
         children: [
-          Icon(Icons.event_busy_outlined,
-              color: Colors.grey.shade400, size: 30),
+          Icon(
+            Icons.event_busy_outlined,
+            color: Colors.grey.shade400,
+            size: 30,
+          ),
           const SizedBox(height: 8),
           Text(
             'Belum ada jam praktik di hari $_dayKey.',
@@ -504,14 +504,14 @@ class _DokterJadwalPageState extends State<DokterJadwalPage> {
       onTap: _addSlot,
       child: CustomPaint(
         painter: _DashedBorderPainter(
-          color: primary.withOpacity(0.55),
+          color: primary.withValues(alpha: 0.55),
           radius: 16,
         ),
         child: Container(
           height: 48,
           alignment: Alignment.center,
           decoration: BoxDecoration(
-            color: primary.withOpacity(0.05),
+            color: primary.withValues(alpha: 0.05),
             borderRadius: BorderRadius.circular(16),
           ),
           child: Row(
@@ -543,14 +543,14 @@ class _DokterJadwalPageState extends State<DokterJadwalPage> {
             child: _checkOption(
               'Chat',
               _chat,
-                  (v) => setState(() => _chat = v),
+              (v) => setState(() => _chat = v),
             ),
           ),
           Expanded(
             child: _checkOption(
               'Video Call',
               _videoCall,
-                  (v) => setState(() => _videoCall = v),
+              (v) => setState(() => _videoCall = v),
             ),
           ),
         ],
@@ -627,8 +627,11 @@ class _DokterJadwalPageState extends State<DokterJadwalPage> {
                     child: Icon(Icons.close, size: 17, color: Colors.grey),
                   ),
                 ),
-              const Icon(Icons.calendar_month_outlined,
-                  size: 18, color: primary),
+              const Icon(
+                Icons.calendar_month_outlined,
+                size: 18,
+                color: primary,
+              ),
             ],
           ),
         ),
@@ -669,7 +672,7 @@ class _DokterJadwalPageState extends State<DokterJadwalPage> {
         style: ElevatedButton.styleFrom(
           backgroundColor: primary,
           foregroundColor: Colors.white,
-          disabledBackgroundColor: primary.withOpacity(0.6),
+          disabledBackgroundColor: primary.withValues(alpha: 0.6),
           elevation: 0,
           shape: RoundedRectangleBorder(
             borderRadius: BorderRadius.circular(25),
@@ -677,17 +680,17 @@ class _DokterJadwalPageState extends State<DokterJadwalPage> {
         ),
         child: _saving
             ? const SizedBox(
-          width: 20,
-          height: 20,
-          child: CircularProgressIndicator(
-            strokeWidth: 2,
-            color: Colors.white,
-          ),
-        )
+                width: 20,
+                height: 20,
+                child: CircularProgressIndicator(
+                  strokeWidth: 2,
+                  color: Colors.white,
+                ),
+              )
             : Text(
-          'Simpan Jadwal',
-          style: _text(13, weight: FontWeight.w700, color: Colors.white),
-        ),
+                'Simpan Jadwal',
+                style: _text(13, weight: FontWeight.w700, color: Colors.white),
+              ),
       ),
     );
   }

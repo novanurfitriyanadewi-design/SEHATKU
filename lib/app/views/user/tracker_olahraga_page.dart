@@ -188,6 +188,44 @@ class _TrackerOlahragaPageState extends State<TrackerOlahragaPage> {
         ),
         const SizedBox(height: 12),
 
+        // Lari dengan GPS (Geolocator + Geocoding + Permission Handler + Image Picker)
+        GestureDetector(
+          onTap: () => Get.to(() => const TrackerLariPage()),
+          child: HabitCard(
+            child: Row(
+              children: [
+                Container(
+                  width: 44,
+                  height: 44,
+                  decoration: BoxDecoration(
+                    gradient: LinearGradient(colors: Habit.cOlahraga),
+                    borderRadius: BorderRadius.circular(14),
+                  ),
+                  child: const Icon(Icons.gps_fixed_rounded,
+                      color: Colors.white, size: 22),
+                ),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text('Rekam Rute Lari (GPS)',
+                          style: hs(14, w: FontWeight.w800)),
+                      const SizedBox(height: 2),
+                      Text(
+                        'Lacak jarak, alamat lokasi & foto hasil lari',
+                        style: hs(11, color: SK.muted),
+                      ),
+                    ],
+                  ),
+                ),
+                Icon(Icons.chevron_right_rounded, color: SK.primary),
+              ],
+            ),
+          ),
+        ),
+        const SizedBox(height: 12),
+
         // Statistik
         Row(
           children: [

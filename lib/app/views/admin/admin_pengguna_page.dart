@@ -1,4 +1,3 @@
-
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
@@ -29,10 +28,7 @@ class _AdminPenggunaPageState extends State<AdminPenggunaPage> {
   // ---------------- DATA PENGGUNA ----------------
 
   String getName(Map<String, dynamic> data) {
-    return (data['nama'] ??
-        data['name'] ??
-        data['displayName'] ??
-        'Tanpa Nama')
+    return (data['nama'] ?? data['name'] ?? data['displayName'] ?? 'Tanpa Nama')
         .toString();
   }
 
@@ -42,18 +38,15 @@ class _AdminPenggunaPageState extends State<AdminPenggunaPage> {
 
   String getPhoto(Map<String, dynamic> data) {
     return (data['photoUrl'] ??
-        data['fotoURL'] ??
-        data['photoURL'] ??
-        data['foto'] ??
-        '')
+            data['fotoURL'] ??
+            data['photoURL'] ??
+            data['foto'] ??
+            '')
         .toString();
   }
 
   String getStatus(Map<String, dynamic> data) {
-    final value = (data['status'] ?? 'active')
-        .toString()
-        .toLowerCase()
-        .trim();
+    final value = (data['status'] ?? 'active').toString().toLowerCase().trim();
 
     if (value == 'active' || value == 'aktif') {
       return 'Aktif';
@@ -63,8 +56,7 @@ class _AdminPenggunaPageState extends State<AdminPenggunaPage> {
       return 'Nonaktif';
     }
 
-    if (value == 'suspended' ||
-        value == 'ditangguhkan') {
+    if (value == 'suspended' || value == 'ditangguhkan') {
       return 'Ditangguhkan';
     }
 
@@ -91,9 +83,18 @@ class _AdminPenggunaPageState extends State<AdminPenggunaPage> {
     if (date == null) return '-';
 
     const months = [
-      'Januari', 'Februari', 'Maret', 'April',
-      'Mei', 'Juni', 'Juli', 'Agustus',
-      'September', 'Oktober', 'November', 'Desember',
+      'Januari',
+      'Februari',
+      'Maret',
+      'April',
+      'Mei',
+      'Juni',
+      'Juli',
+      'Agustus',
+      'September',
+      'Oktober',
+      'November',
+      'Desember',
     ];
 
     return '${date.day} ${months[date.month - 1]} ${date.year}';
@@ -118,12 +119,9 @@ class _AdminPenggunaPageState extends State<AdminPenggunaPage> {
     final color = statusColor(status);
 
     return Container(
-      padding: const EdgeInsets.symmetric(
-        horizontal: 13,
-        vertical: 7,
-      ),
+      padding: const EdgeInsets.symmetric(horizontal: 13, vertical: 7),
       decoration: BoxDecoration(
-        color: color.withOpacity(0.10),
+        color: color.withValues(alpha: 0.10),
         borderRadius: BorderRadius.circular(30),
       ),
       child: Row(
@@ -132,10 +130,7 @@ class _AdminPenggunaPageState extends State<AdminPenggunaPage> {
           Container(
             width: 7,
             height: 7,
-            decoration: BoxDecoration(
-              color: color,
-              shape: BoxShape.circle,
-            ),
+            decoration: BoxDecoration(color: color, shape: BoxShape.circle),
           ),
           const SizedBox(width: 7),
           Text(
@@ -164,26 +159,21 @@ class _AdminPenggunaPageState extends State<AdminPenggunaPage> {
       },
       child: AnimatedContainer(
         duration: const Duration(milliseconds: 200),
-        padding: const EdgeInsets.symmetric(
-          horizontal: 16,
-          vertical: 10,
-        ),
+        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
         decoration: BoxDecoration(
           color: selected ? primary : Colors.white,
           borderRadius: BorderRadius.circular(30),
           border: Border.all(
-            color: selected
-                ? primary
-                : const Color(0xFFE5EAF2),
+            color: selected ? primary : const Color(0xFFE5EAF2),
           ),
           boxShadow: selected
               ? [
-            BoxShadow(
-              color: primary.withOpacity(0.15),
-              blurRadius: 9,
-              offset: const Offset(0, 3),
-            ),
-          ]
+                  BoxShadow(
+                    color: primary.withValues(alpha: 0.15),
+                    blurRadius: 9,
+                    offset: const Offset(0, 3),
+                  ),
+                ]
               : [],
         ),
         child: Text(
@@ -200,9 +190,7 @@ class _AdminPenggunaPageState extends State<AdminPenggunaPage> {
 
   // ---------------- KARTU PENGGUNA ----------------
 
-  Widget buildUserCard(
-      Map<String, dynamic> data,
-      ) {
+  Widget buildUserCard(Map<String, dynamic> data) {
     final name = getName(data);
     final email = getEmail(data);
     final photo = getPhoto(data);
@@ -214,12 +202,10 @@ class _AdminPenggunaPageState extends State<AdminPenggunaPage> {
       decoration: BoxDecoration(
         color: Colors.white,
         borderRadius: BorderRadius.circular(19),
-        border: Border.all(
-          color: const Color(0xFFEBEFF5),
-        ),
+        border: Border.all(color: const Color(0xFFEBEFF5)),
         boxShadow: [
           BoxShadow(
-            color: const Color(0xFF253858).withOpacity(0.045),
+            color: const Color(0xFF253858).withValues(alpha: 0.045),
             blurRadius: 14,
             offset: const Offset(0, 4),
           ),
@@ -239,12 +225,12 @@ class _AdminPenggunaPageState extends State<AdminPenggunaPage> {
               borderRadius: BorderRadius.circular(17),
               child: photo.isNotEmpty
                   ? Image.network(
-                photo,
-                fit: BoxFit.cover,
-                errorBuilder: (_, __, ___) {
-                  return _avatarInitial(name);
-                },
-              )
+                      photo,
+                      fit: BoxFit.cover,
+                      errorBuilder: (_, _, _) {
+                        return _avatarInitial(name);
+                      },
+                    )
                   : _avatarInitial(name),
             ),
           ),
@@ -271,11 +257,7 @@ class _AdminPenggunaPageState extends State<AdminPenggunaPage> {
 
                 Row(
                   children: [
-                    const Icon(
-                      Icons.email_outlined,
-                      size: 14,
-                      color: greyText,
-                    ),
+                    const Icon(Icons.email_outlined, size: 14, color: greyText),
                     const SizedBox(width: 6),
                     Expanded(
                       child: Text(
@@ -343,17 +325,12 @@ class _AdminPenggunaPageState extends State<AdminPenggunaPage> {
       decoration: BoxDecoration(
         color: Colors.white,
         borderRadius: BorderRadius.circular(15),
-        border: Border.all(
-          color: const Color(0xFFE5EAF2),
-        ),
+        border: Border.all(color: const Color(0xFFE5EAF2)),
       ),
       child: TextField(
         controller: searchController,
         onChanged: (_) => setState(() {}),
-        style: GoogleFonts.plusJakartaSans(
-          fontSize: 13,
-          color: darkText,
-        ),
+        style: GoogleFonts.plusJakartaSans(fontSize: 13, color: darkText),
         decoration: InputDecoration(
           hintText: 'Cari nama atau email pengguna...',
           hintStyle: GoogleFonts.plusJakartaSans(
@@ -367,21 +344,19 @@ class _AdminPenggunaPageState extends State<AdminPenggunaPage> {
           ),
           suffixIcon: searchController.text.isNotEmpty
               ? IconButton(
-            onPressed: () {
-              searchController.clear();
-              setState(() {});
-            },
-            icon: const Icon(
-              Icons.close_rounded,
-              size: 19,
-              color: greyText,
-            ),
-          )
+                  onPressed: () {
+                    searchController.clear();
+                    setState(() {});
+                  },
+                  icon: const Icon(
+                    Icons.close_rounded,
+                    size: 19,
+                    color: greyText,
+                  ),
+                )
               : null,
           border: InputBorder.none,
-          contentPadding: const EdgeInsets.symmetric(
-            vertical: 14,
-          ),
+          contentPadding: const EdgeInsets.symmetric(vertical: 14),
         ),
       ),
     );
@@ -419,10 +394,7 @@ class _AdminPenggunaPageState extends State<AdminPenggunaPage> {
           Text(
             'Coba gunakan kata kunci atau filter lainnya.',
             textAlign: TextAlign.center,
-            style: GoogleFonts.plusJakartaSans(
-              fontSize: 12,
-              color: greyText,
-            ),
+            style: GoogleFonts.plusJakartaSans(fontSize: 12, color: greyText),
           ),
         ],
       ),
@@ -437,8 +409,7 @@ class _AdminPenggunaPageState extends State<AdminPenggunaPage> {
       backgroundColor: background,
 
       body: SafeArea(
-        child: StreamBuilder<
-            QuerySnapshot<Map<String, dynamic>>>(
+        child: StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
           stream: FirebaseFirestore.instance
               .collection('users')
               .where('role', isEqualTo: 'user')
@@ -447,17 +418,13 @@ class _AdminPenggunaPageState extends State<AdminPenggunaPage> {
           builder: (context, snapshot) {
             if (snapshot.hasError) {
               return Center(
-                child: Text(
-                  'Terjadi kesalahan: ${snapshot.error}',
-                ),
+                child: Text('Terjadi kesalahan: ${snapshot.error}'),
               );
             }
 
             if (!snapshot.hasData) {
               return const Center(
-                child: CircularProgressIndicator(
-                  color: primary,
-                ),
+                child: CircularProgressIndicator(color: primary),
               );
             }
 
@@ -472,12 +439,10 @@ class _AdminPenggunaPageState extends State<AdminPenggunaPage> {
                 .length;
 
             final suspendedCount = users
-                .where((e) =>
-            getStatus(e.data()) == 'Ditangguhkan')
+                .where((e) => getStatus(e.data()) == 'Ditangguhkan')
                 .length;
 
-            final keyword =
-            searchController.text.toLowerCase().trim();
+            final keyword = searchController.text.toLowerCase().trim();
 
             final filteredUsers = users.where((doc) {
               final data = doc.data();
@@ -487,12 +452,10 @@ class _AdminPenggunaPageState extends State<AdminPenggunaPage> {
               final status = getStatus(data);
 
               final matchesSearch =
-                  name.contains(keyword) ||
-                      email.contains(keyword);
+                  name.contains(keyword) || email.contains(keyword);
 
               final matchesFilter =
-                  selectedFilter == 'Semua' ||
-                      status == selectedFilter;
+                  selectedFilter == 'Semua' || status == selectedFilter;
 
               return matchesSearch && matchesFilter;
             }).toList();
@@ -501,8 +464,9 @@ class _AdminPenggunaPageState extends State<AdminPenggunaPage> {
               final aDate = getCreatedDate(a.data());
               final bDate = getCreatedDate(b.data());
 
-              return (bDate ?? DateTime(2000))
-                  .compareTo(aDate ?? DateTime(2000));
+              return (bDate ?? DateTime(2000)).compareTo(
+                aDate ?? DateTime(2000),
+              );
             });
 
             return Column(
@@ -510,9 +474,7 @@ class _AdminPenggunaPageState extends State<AdminPenggunaPage> {
               children: [
                 // Header
                 Padding(
-                  padding: const EdgeInsets.fromLTRB(
-                    24, 24, 24, 15,
-                  ),
+                  padding: const EdgeInsets.fromLTRB(24, 24, 24, 15),
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
@@ -520,8 +482,7 @@ class _AdminPenggunaPageState extends State<AdminPenggunaPage> {
                         children: [
                           Expanded(
                             child: Column(
-                              crossAxisAlignment:
-                              CrossAxisAlignment.start,
+                              crossAxisAlignment: CrossAxisAlignment.start,
                               children: [
                                 Text(
                                   'Manajemen Pengguna',
@@ -604,10 +565,7 @@ class _AdminPenggunaPageState extends State<AdminPenggunaPage> {
                             const SizedBox(width: 8),
                             buildFilter('Nonaktif', inactiveCount),
                             const SizedBox(width: 8),
-                            buildFilter(
-                              'Ditangguhkan',
-                              suspendedCount,
-                            ),
+                            buildFilter('Ditangguhkan', suspendedCount),
                           ],
                         ),
                       ),
@@ -616,26 +574,19 @@ class _AdminPenggunaPageState extends State<AdminPenggunaPage> {
                 ),
 
                 // Garis pemisah
-                const Divider(
-                  height: 1,
-                  color: Color(0xFFE7ECF4),
-                ),
+                const Divider(height: 1, color: Color(0xFFE7ECF4)),
 
                 // Daftar pengguna
                 Expanded(
                   child: filteredUsers.isEmpty
                       ? emptyState()
                       : ListView.builder(
-                    padding: const EdgeInsets.fromLTRB(
-                      24, 18, 24, 25,
-                    ),
-                    itemCount: filteredUsers.length,
-                    itemBuilder: (context, index) {
-                      return buildUserCard(
-                        filteredUsers[index].data(),
-                      );
-                    },
-                  ),
+                          padding: const EdgeInsets.fromLTRB(24, 18, 24, 25),
+                          itemCount: filteredUsers.length,
+                          itemBuilder: (context, index) {
+                            return buildUserCard(filteredUsers[index].data());
+                          },
+                        ),
                 ),
               ],
             );

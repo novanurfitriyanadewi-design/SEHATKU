@@ -228,35 +228,7 @@ class _UserHomePageState extends State<UserHomePage> {
   }
 
   Widget _avatar(Pal p, HabitVm vm, double size) {
-    final huruf = vm.nama.isNotEmpty ? vm.nama[0].toUpperCase() : '?';
-
-    final fallback = Container(
-      width: size,
-      height: size,
-      alignment: Alignment.center,
-      decoration: BoxDecoration(
-        shape: BoxShape.circle,
-        gradient: const LinearGradient(
-          colors: [Color(0xFF1F5BC0), Color(0xFF4A90E2)],
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-        ),
-      ),
-      child: Text(huruf,
-          style: p.t(size * 0.4, w: FontWeight.w800, color: Colors.white)),
-    );
-
-    if (vm.foto.isEmpty) return fallback;
-
-    return ClipOval(
-      child: Image.network(
-        vm.foto,
-        width: size,
-        height: size,
-        fit: BoxFit.cover,
-        errorBuilder: (_, __, ___) => fallback,
-      ),
-    );
+    return SkAvatar(foto: vm.foto, nama: vm.nama, size: size);
   }
 
   // ============================================================

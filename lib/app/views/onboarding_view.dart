@@ -26,20 +26,17 @@ class _OnboardingViewState extends State<OnboardingView>
     _OnbData(
       title: 'Selamat Datang di',
       highlight: 'SehatKu',
-      desc:
-      'Teman harianmu untuk hidup lebih sehat. Mulai dari langkah kecil yang mudah dilakukan.',
+      desc: 'Teman harianmu untuk hidup lebih sehat. Mulai dari langkah kecil yang mudah dilakukan.',
     ),
     _OnbData(
       title: 'Catat',
       highlight: 'Kebiasaanmu',
-      desc:
-      'Catat air minum, olahraga, dan tidurmu setiap hari dalam satu tempat, tanpa ribet.',
+      desc: 'Catat air minum, olahraga, dan tidurmu setiap hari dalam satu tempat, tanpa ribet.',
     ),
     _OnbData(
       title: 'Raih Hidup',
       highlight: 'Lebih Sehat',
-      desc:
-      'Langkah kecil setiap hari membawa perubahan besar. Pantau progresmu dan konsultasi dengan ahli.',
+      desc: 'Langkah kecil setiap hari membawa perubahan besar. Pantau progresmu dan konsultasi dengan ahli.',
     ),
   ];
 
@@ -130,10 +127,8 @@ class _OnboardingViewState extends State<OnboardingView>
                   physics: const BouncingScrollPhysics(),
                   itemCount: _pages.length,
                   onPageChanged: (i) => setState(() => _index = i),
-                  itemBuilder: (context, i) => _OnbPage(
-                    data: _pages[i],
-                    illustration: _illustration(i),
-                  ),
+                  itemBuilder: (context, i) =>
+                      _OnbPage(data: _pages[i], illustration: _illustration(i)),
                 ),
               ),
 
@@ -312,7 +307,7 @@ class _Chip extends StatelessWidget {
   final IconData icon;
   final Color color;
   final double size;
-  const _Chip({required this.icon, required this.color, this.size = 22});
+  const _Chip({required this.icon, required this.color}) : size = 22;
 
   @override
   Widget build(BuildContext context) {
@@ -387,8 +382,7 @@ class _WelcomeIllustration extends StatelessWidget {
           child: _Float(
             anim: anim,
             phase: 0.33,
-            child: const _Chip(
-                icon: Icons.water_drop, color: Colors.lightBlue),
+            child: const _Chip(icon: Icons.water_drop, color: Colors.lightBlue),
           ),
         ),
         Positioned(
@@ -463,8 +457,11 @@ class _HabitIllustration extends StatelessWidget {
                       ),
                     ),
                     Spacer(),
-                    Icon(Icons.calendar_today_rounded,
-                        size: 16, color: SK.muted),
+                    Icon(
+                      Icons.calendar_today_rounded,
+                      size: 16,
+                      color: SK.muted,
+                    ),
                   ],
                 ),
                 const SizedBox(height: 14),
@@ -507,8 +504,11 @@ class _HabitIllustration extends StatelessWidget {
                 gradient: SK.gradient,
                 boxShadow: SK.pillShadow,
               ),
-              child: const Icon(Icons.check_rounded,
-                  color: Colors.white, size: 28),
+              child: const Icon(
+                Icons.check_rounded,
+                color: Colors.white,
+                size: 28,
+              ),
             ),
           ),
         ),
@@ -529,8 +529,9 @@ class _HabitIllustration extends StatelessWidget {
                   height: 22,
                   decoration: const BoxDecoration(
                     color: Colors.white,
-                    borderRadius:
-                    BorderRadius.vertical(bottom: Radius.circular(10)),
+                    borderRadius: BorderRadius.vertical(
+                      bottom: Radius.circular(10),
+                    ),
                   ),
                 ),
               ],
@@ -544,7 +545,9 @@ class _HabitIllustration extends StatelessWidget {
             anim: anim,
             phase: 0.2,
             child: const _Chip(
-                icon: Icons.favorite_rounded, color: Colors.redAccent),
+              icon: Icons.favorite_rounded,
+              color: Colors.redAccent,
+            ),
           ),
         ),
       ],
@@ -649,8 +652,11 @@ class _GoalIllustration extends StatelessWidget {
           child: _Float(
             anim: anim,
             phase: 0.5,
-            child: Icon(Icons.cloud_rounded,
-                size: 46, color: Colors.white.withValues(alpha: 0.95)),
+            child: Icon(
+              Icons.cloud_rounded,
+              size: 46,
+              color: Colors.white.withValues(alpha: 0.95),
+            ),
           ),
         ),
         // Gunung
@@ -714,8 +720,9 @@ class _GoalIllustration extends StatelessWidget {
                         value: v,
                         minHeight: 7,
                         backgroundColor: SK.outline,
-                        valueColor:
-                        const AlwaysStoppedAnimation<Color>(SK.primary),
+                        valueColor: const AlwaysStoppedAnimation<Color>(
+                          SK.primary,
+                        ),
                       ),
                     ),
                   ),
@@ -753,10 +760,7 @@ class _MountainPainter extends CustomPainter {
       ..lineTo(82, 120)
       ..lineTo(180, 230)
       ..close();
-    canvas.drawPath(
-      back,
-      Paint()..color = SK.primary.withValues(alpha: 0.35),
-    );
+    canvas.drawPath(back, Paint()..color = SK.primary.withValues(alpha: 0.35));
 
     // Gunung utama
     final main = Path()
@@ -879,8 +883,11 @@ class _NextButtonState extends State<_NextButton> {
                     ),
                   ),
                   const SizedBox(width: 10),
-                  const Icon(Icons.arrow_forward_rounded,
-                      color: Colors.white, size: 22),
+                  const Icon(
+                    Icons.arrow_forward_rounded,
+                    color: Colors.white,
+                    size: 22,
+                  ),
                 ],
               ),
             ),

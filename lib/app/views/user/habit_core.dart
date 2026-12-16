@@ -18,12 +18,28 @@ class Habit {
   static const defTidur = 8.0; // jam
 
   static const hari = [
-    'Senin', 'Selasa', 'Rabu', 'Kamis', 'Jumat', 'Sabtu', 'Minggu'
+    'Senin',
+    'Selasa',
+    'Rabu',
+    'Kamis',
+    'Jumat',
+    'Sabtu',
+    'Minggu',
   ];
   static const hariPendek = ['Sen', 'Sel', 'Rab', 'Kam', 'Jum', 'Sab', 'Min'];
   static const bulan = [
-    'Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni', 'Juli',
-    'Agustus', 'September', 'Oktober', 'November', 'Desember'
+    'Januari',
+    'Februari',
+    'Maret',
+    'April',
+    'Mei',
+    'Juni',
+    'Juli',
+    'Agustus',
+    'September',
+    'Oktober',
+    'November',
+    'Desember',
   ];
 
   static const cAir = [Color(0xFF1F5BC0), Color(0xFF5FA0F0)];
@@ -61,11 +77,11 @@ const kKualitasTidur = ['Kurang nyenyak', 'Cukup', 'Nyenyak'];
 // =============================================================================
 
 TextStyle hs(
-    double size, {
-      FontWeight w = FontWeight.w500,
-      Color color = SK.navy,
-      double? ls,
-    }) {
+  double size, {
+  FontWeight w = FontWeight.w500,
+  Color color = SK.navy,
+  double? ls,
+}) {
   return GoogleFonts.plusJakartaSans(
     fontSize: size,
     fontWeight: w,
@@ -161,8 +177,7 @@ class HabitVm {
     return n.isEmpty ? 'Pengguna' : n.split(' ').first;
   }
 
-  double _p(num v, num t) =>
-      t <= 0 ? 0.0 : (v / t).clamp(0.0, 1.0).toDouble();
+  double _p(num v, num t) => t <= 0 ? 0.0 : (v / t).clamp(0.0, 1.0).toDouble();
 
   double get airPct => _p(today.air, tAir);
   double get olahragaPct => _p(today.olahraga, tOlahraga);
@@ -213,17 +228,19 @@ class HabitService {
 
   static Stream<QuerySnapshot<Map<String, dynamic>>>? weekStream() => _userRef
       ?.collection('log')
-      .where(FieldPath.documentId,
-      isGreaterThanOrEqualTo: dayKey(dayOffset(-6)))
+      .where(
+        FieldPath.documentId,
+        isGreaterThanOrEqualTo: dayKey(dayOffset(-6)),
+      )
       .snapshots();
 
   static HabitVm buildVm(
-      Map<String, dynamic> u,
-      QuerySnapshot<Map<String, dynamic>>? week,
-      ) {
+    Map<String, dynamic> u,
+    QuerySnapshot<Map<String, dynamic>>? week,
+  ) {
     final byKey = <String, Map<String, dynamic>>{
       for (final d
-      in week?.docs ?? <QueryDocumentSnapshot<Map<String, dynamic>>>[])
+          in week?.docs ?? <QueryDocumentSnapshot<Map<String, dynamic>>>[])
         d.id: d.data(),
     };
 
@@ -239,16 +256,17 @@ class HabitService {
     });
 
     final raw = byKey[dayKey(DateTime.now())]?['riwayat'];
-    final riwayat = <Map<String, dynamic>>[
-      if (raw is List)
-        for (final e in raw)
-          if (e is Map) Map<String, dynamic>.from(e),
-    ]..sort((a, b) {
-      final ta = a['waktu'] is Timestamp ? a['waktu'] as Timestamp : null;
-      final tb = b['waktu'] is Timestamp ? b['waktu'] as Timestamp : null;
-      if (ta == null || tb == null) return 0;
-      return tb.compareTo(ta);
-    });
+    final riwayat =
+        <Map<String, dynamic>>[
+          if (raw is List)
+            for (final e in raw)
+              if (e is Map) Map<String, dynamic>.from(e),
+        ]..sort((a, b) {
+          final ta = a['waktu'] is Timestamp ? a['waktu'] as Timestamp : null;
+          final tb = b['waktu'] is Timestamp ? b['waktu'] as Timestamp : null;
+          if (ta == null || tb == null) return 0;
+          return tb.compareTo(ta);
+        });
 
     final nama = ((u['nama'] as String?) ?? '').trim();
     return HabitVm(
@@ -267,10 +285,10 @@ class HabitService {
 
   /// Tambah catatan ke log hari ini. Mengembalikan true jika berhasil.
   static Future<bool> catat(
-      String jenis,
-      num jumlah, {
-        Map<String, dynamic>? extra,
-      }) async {
+    String jenis,
+    num jumlah, {
+    Map<String, dynamic>? extra,
+  }) async {
     final ref = _userRef;
     if (ref == null) return false;
     try {
@@ -280,19 +298,28 @@ class HabitService {
         'waktu': Timestamp.now(),
         ...?extra,
       };
-      await ref.collection('log').doc(dayKey(DateTime.now())).set({
-        jenis: FieldValue.increment(jumlah),
-        'riwayat': FieldValue.arrayUnion([entri]),
-        'updatedAt': FieldValue.serverTimestamp(),
-      }, SetOptions(merge: true)).timeout(const Duration(seconds: 10));
-      Get.snackbar('Tersimpan', 'Catatan berhasil ditambahkan.',
-          snackPosition: SnackPosition.BOTTOM,
-          duration: const Duration(seconds: 2));
+      await ref
+          .collection('log')
+          .doc(dayKey(DateTime.now()))
+          .set({
+            jenis: FieldValue.increment(jumlah),
+            'riwayat': FieldValue.arrayUnion([entri]),
+            'updatedAt': FieldValue.serverTimestamp(),
+          }, SetOptions(merge: true))
+          .timeout(const Duration(seconds: 10));
+      Get.snackbar(
+        'Tersimpan',
+        'Catatan berhasil ditambahkan.',
+        snackPosition: SnackPosition.BOTTOM,
+        duration: const Duration(seconds: 2),
+      );
       return true;
     } catch (_) {
-      Get.snackbar('Gagal menyimpan',
-          'Periksa koneksi internet atau aturan Firestore.',
-          snackPosition: SnackPosition.BOTTOM);
+      Get.snackbar(
+        'Gagal menyimpan',
+        'Periksa koneksi internet atau aturan Firestore.',
+        snackPosition: SnackPosition.BOTTOM,
+      );
       return false;
     }
   }
@@ -309,8 +336,11 @@ class HabitService {
         'updatedAt': FieldValue.serverTimestamp(),
       }, SetOptions(merge: true));
     } catch (_) {
-      Get.snackbar('Gagal', 'Catatan tidak bisa dihapus.',
-          snackPosition: SnackPosition.BOTTOM);
+      Get.snackbar(
+        'Gagal',
+        'Catatan tidak bisa dihapus.',
+        snackPosition: SnackPosition.BOTTOM,
+      );
     }
   }
 }
@@ -331,9 +361,9 @@ class HabitBuilder extends StatefulWidget {
 
 class _HabitBuilderState extends State<HabitBuilder> {
   late final Stream<DocumentSnapshot<Map<String, dynamic>>>? _u =
-  HabitService.userStream();
+      HabitService.userStream();
   late final Stream<QuerySnapshot<Map<String, dynamic>>>? _w =
-  HabitService.weekStream();
+      HabitService.weekStream();
 
   Widget _tengah(Widget child) => Padding(
     padding: const EdgeInsets.symmetric(vertical: 80, horizontal: 24),
@@ -343,8 +373,13 @@ class _HabitBuilderState extends State<HabitBuilder> {
   @override
   Widget build(BuildContext context) {
     if (_u == null || _w == null) {
-      return _tengah(Text('Sesi berakhir. Silakan masuk kembali.',
-          textAlign: TextAlign.center, style: hs(13, color: SK.muted)));
+      return _tengah(
+        Text(
+          'Sesi berakhir. Silakan masuk kembali.',
+          textAlign: TextAlign.center,
+          style: hs(13, color: SK.muted),
+        ),
+      );
     }
     return StreamBuilder<DocumentSnapshot<Map<String, dynamic>>>(
       stream: _u,
@@ -353,19 +388,29 @@ class _HabitBuilderState extends State<HabitBuilder> {
           stream: _w,
           builder: (context, weekSnap) {
             if (weekSnap.hasError) {
-              return _tengah(Column(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  const Icon(Icons.error_outline,
-                      color: Colors.redAccent, size: 32),
-                  const SizedBox(height: 8),
-                  Text('Gagal memuat data', style: hs(15, w: FontWeight.w700)),
-                  const SizedBox(height: 6),
-                  Text('${weekSnap.error}',
+              return _tengah(
+                Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    const Icon(
+                      Icons.error_outline,
+                      color: Colors.redAccent,
+                      size: 32,
+                    ),
+                    const SizedBox(height: 8),
+                    Text(
+                      'Gagal memuat data',
+                      style: hs(15, w: FontWeight.w700),
+                    ),
+                    const SizedBox(height: 6),
+                    Text(
+                      '${weekSnap.error}',
                       textAlign: TextAlign.center,
-                      style: hs(11, color: SK.muted)),
-                ],
-              ));
+                      style: hs(11, color: SK.muted),
+                    ),
+                  ],
+                ),
+              );
             }
             if (!userSnap.hasData && !weekSnap.hasData) {
               return _tengah(const CircularProgressIndicator());
@@ -422,8 +467,11 @@ class HabitPage extends StatelessWidget {
                             shape: BoxShape.circle,
                             boxShadow: SK.cardShadow,
                           ),
-                          child: const Icon(Icons.arrow_back_rounded,
-                              color: SK.navy, size: 22),
+                          child: const Icon(
+                            Icons.arrow_back_rounded,
+                            color: SK.navy,
+                            size: 22,
+                          ),
                         ),
                       ),
                       const SizedBox(width: 12),
@@ -431,11 +479,12 @@ class HabitPage extends StatelessWidget {
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
-                            Text(title,
-                                style: hs(20, w: FontWeight.w800, ls: -0.3)),
+                            Text(
+                              title,
+                              style: hs(20, w: FontWeight.w800, ls: -0.3),
+                            ),
                             if (subtitle.isNotEmpty)
-                              Text(subtitle,
-                                  style: hs(11, color: SK.muted)),
+                              Text(subtitle, style: hs(11, color: SK.muted)),
                           ],
                         ),
                       ),
@@ -507,7 +556,10 @@ class HabitPill extends StatelessWidget {
         color: c.withValues(alpha: 0.12),
         borderRadius: BorderRadius.circular(20),
       ),
-      child: Text(text, style: hs(11, w: FontWeight.w700, color: c)),
+      child: Text(
+        text,
+        style: hs(11, w: FontWeight.w700, color: c),
+      ),
     );
   }
 }
@@ -575,7 +627,7 @@ class HabitRing extends StatelessWidget {
               stroke: stroke,
             ),
           ),
-          if (child != null) child!,
+          ?child,
         ],
       ),
     );
@@ -597,8 +649,9 @@ class RingPainter extends CustomPainter {
 
   @override
   void paint(Canvas canvas, Size size) {
-    final rect = Offset(stroke / 2, stroke / 2) &
-    Size(size.width - stroke, size.height - stroke);
+    final rect =
+        Offset(stroke / 2, stroke / 2) &
+        Size(size.width - stroke, size.height - stroke);
 
     canvas.drawArc(
       rect,
@@ -634,9 +687,9 @@ class RingPainter extends CustomPainter {
   @override
   bool shouldRepaint(covariant RingPainter old) =>
       old.progress != progress ||
-          old.track != track ||
-          old.stroke != stroke ||
-          old.colors != colors;
+      old.track != track ||
+      old.stroke != stroke ||
+      old.colors != colors;
 }
 
 /// Tombol aksi utama di dasar halaman tracker.
@@ -688,10 +741,12 @@ class AksiButton extends StatelessWidget {
                 ),
                 child: loading
                     ? const Padding(
-                  padding: EdgeInsets.all(13),
-                  child: CircularProgressIndicator(
-                      strokeWidth: 2.5, color: Colors.white),
-                )
+                        padding: EdgeInsets.all(13),
+                        child: CircularProgressIndicator(
+                          strokeWidth: 2.5,
+                          color: Colors.white,
+                        ),
+                      )
                     : Icon(icon, color: Colors.white),
               ),
               Expanded(
@@ -701,8 +756,10 @@ class AksiButton extends StatelessWidget {
               ),
               Padding(
                 padding: const EdgeInsets.only(right: 16),
-                child: Text(trailing,
-                    style: hs(12, w: FontWeight.w700, color: colors.first)),
+                child: Text(
+                  trailing,
+                  style: hs(12, w: FontWeight.w700, color: colors.first),
+                ),
               ),
             ],
           ),
@@ -747,49 +804,57 @@ class WeekBars extends StatelessWidget {
         children: [
           for (var i = 0; i < vm.days.length; i++)
             Expanded(
-              child: Builder(builder: (context) {
-                final d = vm.days[i];
-                final v = valueOf(d);
-                final isToday = i == vm.days.length - 1;
-                final capai = v >= target && target > 0;
-                final h = maxV <= 0 ? 0.0 : (v / maxV) * maxBar;
-                return Column(
-                  mainAxisAlignment: MainAxisAlignment.end,
-                  children: [
-                    Text(fmt(v),
-                        style: hs(10,
-                            w: FontWeight.w700,
-                            color: isToday ? colors.first : SK.muted)),
-                    const SizedBox(height: 4),
-                    AnimatedContainer(
-                      duration: const Duration(milliseconds: 400),
-                      curve: Curves.easeOutCubic,
-                      width: 20,
-                      height: h < 4 ? 4 : h,
-                      decoration: BoxDecoration(
-                        gradient: LinearGradient(
-                          begin: Alignment.topCenter,
-                          end: Alignment.bottomCenter,
-                          colors: capai || isToday
-                              ? [colors.last, colors.first]
-                              : [
-                            colors.last.withValues(alpha: 0.45),
-                            colors.first.withValues(alpha: 0.45),
-                          ],
+              child: Builder(
+                builder: (context) {
+                  final d = vm.days[i];
+                  final v = valueOf(d);
+                  final isToday = i == vm.days.length - 1;
+                  final capai = v >= target && target > 0;
+                  final h = maxV <= 0 ? 0.0 : (v / maxV) * maxBar;
+                  return Column(
+                    mainAxisAlignment: MainAxisAlignment.end,
+                    children: [
+                      Text(
+                        fmt(v),
+                        style: hs(
+                          10,
+                          w: FontWeight.w700,
+                          color: isToday ? colors.first : SK.muted,
                         ),
-                        borderRadius: BorderRadius.circular(8),
                       ),
-                    ),
-                    const SizedBox(height: 6),
-                    Text(
-                      Habit.hariPendek[d.date.weekday - 1],
-                      style: hs(10,
+                      const SizedBox(height: 4),
+                      AnimatedContainer(
+                        duration: const Duration(milliseconds: 400),
+                        curve: Curves.easeOutCubic,
+                        width: 20,
+                        height: h < 4 ? 4 : h,
+                        decoration: BoxDecoration(
+                          gradient: LinearGradient(
+                            begin: Alignment.topCenter,
+                            end: Alignment.bottomCenter,
+                            colors: capai || isToday
+                                ? [colors.last, colors.first]
+                                : [
+                                    colors.last.withValues(alpha: 0.45),
+                                    colors.first.withValues(alpha: 0.45),
+                                  ],
+                          ),
+                          borderRadius: BorderRadius.circular(8),
+                        ),
+                      ),
+                      const SizedBox(height: 6),
+                      Text(
+                        Habit.hariPendek[d.date.weekday - 1],
+                        style: hs(
+                          10,
                           w: isToday ? FontWeight.w800 : FontWeight.w600,
-                          color: isToday ? colors.first : SK.muted),
-                    ),
-                  ],
-                );
-              }),
+                          color: isToday ? colors.first : SK.muted,
+                        ),
+                      ),
+                    ],
+                  );
+                },
+              ),
             ),
         ],
       ),
@@ -847,9 +912,11 @@ class RiwayatList extends StatelessWidget {
               color: SK.primaryContainer.withValues(alpha: 0.3),
               borderRadius: BorderRadius.circular(18),
             ),
-            child: Text(kosong,
-                textAlign: TextAlign.center,
-                style: hs(12, color: SK.muted)),
+            child: Text(
+              kosong,
+              textAlign: TextAlign.center,
+              style: hs(12, color: SK.muted),
+            ),
           )
         else
           for (final e in list) _tile(e),
@@ -913,8 +980,10 @@ class RiwayatList extends StatelessWidget {
                 ],
               ),
             ),
-            Text(jamDari(waktu),
-                style: hs(12, w: FontWeight.w600, color: SK.muted)),
+            Text(
+              jamDari(waktu),
+              style: hs(12, w: FontWeight.w600, color: SK.muted),
+            ),
             const SizedBox(width: 4),
             GestureDetector(
               onTap: () => _konfirmasiHapus(e),

@@ -3,6 +3,8 @@ import 'package:flutter/services.dart';
 import 'package:get/get.dart';
 
 import '../controllers/auth_controller.dart';
+import '../controllers/izin_service.dart';
+import '../controllers/lokasi_service.dart';
 import '../routes/app_routes.dart';
 import '../theme/sehatku_ui.dart';
 import '../utils/validators.dart';
@@ -32,6 +34,11 @@ class _RegisterDokterPageState extends State<RegisterDokterPage> {
   final _tempat = TextEditingController();
   String _spesialis = _spesialisList.first;
   bool _obscure = true;
+  PickedMedia? _fotoDokter;
+  PickedMedia? _dokumenStr;
+  double? _lokasiLat;
+  double? _lokasiLng;
+  bool _loadingLokasi = false;
 
   AuthController get _auth => Get.find<AuthController>();
 
@@ -45,6 +52,85 @@ class _RegisterDokterPageState extends State<RegisterDokterPage> {
     super.dispose();
   }
 
+  Future<void> _gunakanLokasiSaatIni() async {
+    if (_loadingLokasi) return;
+    setState(() => _loadingLokasi = true);
+    try {
+      final izin = await LokasiService.cekIzinDetail();
+      if (!izin.ok) {
+        IzinService.tampilkanErrorIzin('Izin Lokasi', izin);
+        return;
+      }
+      final pos = await LokasiService.posisiSekarang();
+      final alamat = await LokasiService.alamat(pos.latitude, pos.longitude);
+      if (!mounted) return;
+      setState(() {
+        _lokasiLat = pos.latitude;
+        _lokasiLng = pos.longitude;
+        if (alamat != 'Alamat tidak ditemukan') {
+          _tempat.text = alamat;
+        }
+      });
+    } catch (_) {
+      Get.snackbar(
+        'Lokasi',
+        'Gagal mengambil lokasi saat ini.',
+        snackPosition: SnackPosition.BOTTOM,
+      );
+    } finally {
+      if (mounted) setState(() => _loadingLokasi = false);
+    }
+  }
+
+  Future<void> _cariKoordinatAlamat() async {
+    final query = _tempat.text.trim();
+    if (query.isEmpty) {
+      Get.snackbar(
+        'Alamat Kosong',
+        'Isi nama tempat praktik atau alamat dulu.',
+        snackPosition: SnackPosition.BOTTOM,
+      );
+      return;
+    }
+    if (_loadingLokasi) return;
+    setState(() => _loadingLokasi = true);
+    try {
+      final hasil = await LokasiService.koordinatDariAlamat(query);
+      if (!mounted) return;
+      if (hasil == null) {
+        Get.snackbar(
+          'Koordinat Tidak Ditemukan',
+          'Coba lengkapi nama jalan dan kota.',
+          snackPosition: SnackPosition.BOTTOM,
+        );
+        return;
+      }
+      setState(() {
+        _lokasiLat = hasil.lat;
+        _lokasiLng = hasil.lng;
+      });
+    } finally {
+      if (mounted) setState(() => _loadingLokasi = false);
+    }
+  }
+
+  Future<void> _pilihMedia({required bool isFoto}) async {
+    final media = await MediaService.pilihSumberDanAmbil(
+      context,
+      judul: isFoto ? 'Unggah Foto Profil' : 'Unggah Foto Dokumen STR',
+      imageQuality: 65,
+      maxWidth: isFoto ? 400 : 800,
+    );
+    if (media == null || !mounted) return;
+    setState(() {
+      if (isFoto) {
+        _fotoDokter = media;
+      } else {
+        _dokumenStr = media;
+      }
+    });
+  }
+
   Future<void> _submit() async {
     if (!(_formKey.currentState?.validate() ?? false)) return;
     await _auth.registerDokter(
@@ -54,6 +140,10 @@ class _RegisterDokterPageState extends State<RegisterDokterPage> {
       spesialis: _spesialis,
       nomorStr: _str.text.trim(),
       tempatPraktik: _tempat.text.trim(),
+      fotoUrl: _fotoDokter?.toDataUri(),
+      dokumenStrUrl: _dokumenStr?.toDataUri(),
+      lokasiLat: _lokasiLat,
+      lokasiLng: _lokasiLng,
     );
   }
 
@@ -163,12 +253,61 @@ class _RegisterDokterPageState extends State<RegisterDokterPage> {
                           ? 'Tempat praktik wajib diisi'
                           : null,
                     ),
+                    const SizedBox(height: 8),
+                    Row(
+                      children: [
+                        Expanded(
+                          child: OutlinedButton.icon(
+                            onPressed:
+                                _loadingLokasi ? null : _gunakanLokasiSaatIni,
+                            icon: const Icon(Icons.my_location_rounded, size: 16),
+                            label: const Text(
+                              'Lokasi Saat Ini',
+                              style: TextStyle(fontSize: 11),
+                            ),
+                          ),
+                        ),
+                        const SizedBox(width: 8),
+                        Expanded(
+                          child: OutlinedButton.icon(
+                            onPressed:
+                                _loadingLokasi ? null : _cariKoordinatAlamat,
+                            icon: const Icon(Icons.pin_drop_outlined, size: 16),
+                            label: const Text(
+                              'Cek Koordinat',
+                              style: TextStyle(fontSize: 11),
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                    if (_loadingLokasi)
+                      const Padding(
+                        padding: EdgeInsets.only(top: 6),
+                        child: LinearProgressIndicator(minHeight: 2),
+                      )
+                    else if (_lokasiLat != null && _lokasiLng != null)
+                      Padding(
+                        padding: const EdgeInsets.only(top: 6),
+                        child: Align(
+                          alignment: Alignment.centerLeft,
+                          child: Text(
+                            'Koordinat praktik: ${_lokasiLat!.toStringAsFixed(5)}, '
+                            '${_lokasiLng!.toStringAsFixed(5)}',
+                            style: const TextStyle(
+                              fontSize: 11,
+                              color: SK.primary,
+                              fontWeight: FontWeight.w600,
+                            ),
+                          ),
+                        ),
+                      ),
                   ],
                 ),
               ),
               const SizedBox(height: 16),
 
-              // Upload (placeholder)
+              // Upload foto & dokumen STR (permission_handler + image_picker)
               Container(
                 padding: const EdgeInsets.all(16),
                 decoration: _cardDecoration,
@@ -177,20 +316,20 @@ class _RegisterDokterPageState extends State<RegisterDokterPage> {
                     Expanded(
                       child: _uploadBox(
                         Icons.add_a_photo_outlined,
-                        'Unggah foto',
-                            () {
-                          // Image picker placeholder
-                        },
+                        _fotoDokter == null ? 'Unggah foto' : 'Ganti foto',
+                        () => _pilihMedia(isFoto: true),
+                        preview: _fotoDokter?.bytes,
                       ),
                     ),
                     const SizedBox(width: 8),
                     Expanded(
                       child: _uploadBox(
                         Icons.upload_file,
-                        'Unggah dokumen STR',
-                            () {
-                          // File picker placeholder
-                        },
+                        _dokumenStr == null
+                            ? 'Unggah dokumen STR'
+                            : 'Ganti dokumen STR',
+                        () => _pilihMedia(isFoto: false),
+                        preview: _dokumenStr?.bytes,
                       ),
                     ),
                   ],
@@ -281,7 +420,12 @@ class _RegisterDokterPageState extends State<RegisterDokterPage> {
     );
   }
 
-  Widget _uploadBox(IconData icon, String label, VoidCallback onTap) {
+  Widget _uploadBox(
+    IconData icon,
+    String label,
+    VoidCallback onTap, {
+    Uint8List? preview,
+  }) {
     return InkWell(
       borderRadius: BorderRadius.circular(24),
       onTap: onTap,
@@ -294,7 +438,18 @@ class _RegisterDokterPageState extends State<RegisterDokterPage> {
         ),
         child: Column(
           children: [
-            Icon(icon, size: 24, color: SK.primary),
+            if (preview != null)
+              ClipRRect(
+                borderRadius: BorderRadius.circular(12),
+                child: Image.memory(
+                  preview,
+                  width: 48,
+                  height: 48,
+                  fit: BoxFit.cover,
+                ),
+              )
+            else
+              Icon(icon, size: 24, color: SK.primary),
             const SizedBox(height: 4),
             Text(
               label,

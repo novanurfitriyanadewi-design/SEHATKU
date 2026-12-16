@@ -3,7 +3,9 @@ import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import 'package:google_fonts/google_fonts.dart';
+
 import 'dokter_pasien_page.dart';
+
 import 'package:sehatku/app/widgets/floating_nav_bar.dart';
 
 class DokterHomePage extends StatefulWidget {
@@ -27,10 +29,10 @@ class _DokterHomePageState extends State<DokterHomePage> {
   String get uid => FirebaseAuth.instance.currentUser?.uid ?? '';
 
   TextStyle _text(
-      double size, {
-        FontWeight weight = FontWeight.normal,
-        Color color = const Color(0xFF26364A),
-      }) {
+    double size, {
+    FontWeight weight = FontWeight.normal,
+    Color color = const Color(0xFF26364A),
+  }) {
     return GoogleFonts.poppins(
       fontSize: size,
       fontWeight: weight,
@@ -61,15 +63,11 @@ class _DokterHomePageState extends State<DokterHomePage> {
     ].contains(status.toLowerCase());
   }
 
-  Future<void> _updateStatus(
-      String id,
-      String status,
-      ) async {
+  Future<void> _updateStatus(String id, String status) async {
     try {
-      await FirebaseFirestore.instance
-          .collection(_collection)
-          .doc(id)
-          .update({'status': status});
+      await FirebaseFirestore.instance.collection(_collection).doc(id).update({
+        'status': status,
+      });
 
       Get.snackbar(
         'Berhasil',
@@ -95,9 +93,7 @@ class _DokterHomePageState extends State<DokterHomePage> {
   Widget build(BuildContext context) {
     if (uid.isEmpty) {
       return const Scaffold(
-        body: Center(
-          child: Text('Silakan login terlebih dahulu.'),
-        ),
+        body: Center(child: Text('Silakan login terlebih dahulu.')),
       );
     }
 
@@ -115,7 +111,7 @@ class _DokterHomePageState extends State<DokterHomePage> {
         ],
       ),
     );
-  }   // <-- kurung ini yang hilang, tambahkan
+  } // <-- kurung ini yang hilang, tambahkan
 
   // =========================
   // PILIH HALAMAN BERDASARKAN TAB
@@ -141,23 +137,23 @@ class _DokterHomePageState extends State<DokterHomePage> {
   Widget _buildDashboard() {
     return SafeArea(
       child: StreamBuilder<DocumentSnapshot<Map<String, dynamic>>>(
-        stream:
-        FirebaseFirestore.instance.collection('users').doc(uid).snapshots(),
+        stream: FirebaseFirestore.instance
+            .collection('users')
+            .doc(uid)
+            .snapshots(),
         builder: (context, doctorSnapshot) {
           if (doctorSnapshot.hasError) {
             return Center(
               child: Text(
                 'Gagal mengambil profil dokter: '
-                    '${doctorSnapshot.error}',
+                '${doctorSnapshot.error}',
                 textAlign: TextAlign.center,
               ),
             );
           }
 
           if (!doctorSnapshot.hasData) {
-            return const Center(
-              child: CircularProgressIndicator(),
-            );
+            return const Center(child: CircularProgressIndicator());
           }
 
           final doctor = doctorSnapshot.data!.data() ?? <String, dynamic>{};
@@ -174,7 +170,7 @@ class _DokterHomePageState extends State<DokterHomePage> {
                     padding: const EdgeInsets.all(20),
                     child: Text(
                       'Gagal mengambil data konsultasi:\n'
-                          '${consultationSnapshot.error}',
+                      '${consultationSnapshot.error}',
                       textAlign: TextAlign.center,
                     ),
                   ),
@@ -182,9 +178,7 @@ class _DokterHomePageState extends State<DokterHomePage> {
               }
 
               if (!consultationSnapshot.hasData) {
-                return const Center(
-                  child: CircularProgressIndicator(),
-                );
+                return const Center(child: CircularProgressIndicator());
               }
 
               final all = consultationSnapshot.data!.docs;
@@ -208,9 +202,7 @@ class _DokterHomePageState extends State<DokterHomePage> {
                 if (date == null) return true;
 
                 return date.isAfter(
-                  DateTime.now().subtract(
-                    const Duration(minutes: 1),
-                  ),
+                  DateTime.now().subtract(const Duration(minutes: 1)),
                 );
               }).toList();
 
@@ -228,29 +220,17 @@ class _DokterHomePageState extends State<DokterHomePage> {
               final next = upcoming.isNotEmpty ? upcoming.first : null;
 
               return SingleChildScrollView(
-                padding: const EdgeInsets.fromLTRB(
-                  18,
-                  14,
-                  18,
-                  24,
-                ),
+                padding: const EdgeInsets.fromLTRB(18, 14, 18, 24),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     _buildHeader(doctor),
                     const SizedBox(height: 22),
-                    _buildStatistics(
-                      all.length,
-                      requests.length,
-                      doctor,
-                    ),
+                    _buildStatistics(all.length, requests.length, doctor),
                     const SizedBox(height: 25),
                     Text(
                       'Konsultasi berikutnya',
-                      style: _text(
-                        16,
-                        weight: FontWeight.w700,
-                      ),
+                      style: _text(16, weight: FontWeight.w700),
                     ),
                     const SizedBox(height: 12),
                     if (next != null)
@@ -266,10 +246,7 @@ class _DokterHomePageState extends State<DokterHomePage> {
                       children: [
                         Text(
                           'Permintaan baru',
-                          style: _text(
-                            16,
-                            weight: FontWeight.w700,
-                          ),
+                          style: _text(16, weight: FontWeight.w700),
                         ),
                         Text(
                           '${requests.length} permintaan',
@@ -288,12 +265,14 @@ class _DokterHomePageState extends State<DokterHomePage> {
                         Icons.inbox_outlined,
                       )
                     else
-                      ...requests.take(5).map(
+                      ...requests
+                          .take(5)
+                          .map(
                             (doc) => Padding(
-                          padding: const EdgeInsets.only(bottom: 12),
-                          child: _buildRequest(doc),
-                        ),
-                      ),
+                              padding: const EdgeInsets.only(bottom: 12),
+                              child: _buildRequest(doc),
+                            ),
+                          ),
                     const SizedBox(height: 15),
                     _buildWeeklyChart(all),
                     const SizedBox(height: 18),
@@ -324,45 +303,27 @@ class _DokterHomePageState extends State<DokterHomePage> {
           children: [
             Row(
               children: [
-                const Icon(
-                  Icons.medical_services,
-                  color: primary,
-                  size: 17,
-                ),
+                const Icon(Icons.medical_services, color: primary, size: 17),
                 const SizedBox(width: 7),
                 Text(
                   'Halaman Dokter',
-                  style: _text(
-                    13,
-                    weight: FontWeight.w700,
-                  ),
+                  style: _text(13, weight: FontWeight.w700),
                 ),
               ],
             ),
             Container(
-              padding: const EdgeInsets.symmetric(
-                horizontal: 12,
-                vertical: 6,
-              ),
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
               decoration: BoxDecoration(
                 color: const Color(0xFFE0F5E9),
                 borderRadius: BorderRadius.circular(20),
               ),
               child: Row(
                 children: [
-                  const Icon(
-                    Icons.circle,
-                    size: 8,
-                    color: green,
-                  ),
+                  const Icon(Icons.circle, size: 8, color: green),
                   const SizedBox(width: 5),
                   Text(
                     'Online',
-                    style: _text(
-                      10,
-                      weight: FontWeight.w600,
-                      color: green,
-                    ),
+                    style: _text(10, weight: FontWeight.w600, color: green),
                   ),
                 ],
               ),
@@ -377,10 +338,7 @@ class _DokterHomePageState extends State<DokterHomePage> {
               backgroundColor: Colors.white,
               backgroundImage: photo.isNotEmpty ? NetworkImage(photo) : null,
               child: photo.isEmpty
-                  ? const Icon(
-                Icons.person,
-                color: primary,
-              )
+                  ? const Icon(Icons.person, color: primary)
                   : null,
             ),
             const SizedBox(width: 12),
@@ -390,24 +348,15 @@ class _DokterHomePageState extends State<DokterHomePage> {
                 children: [
                   Text(
                     'Selamat pagi,',
-                    style: _text(
-                      11,
-                      color: Colors.grey.shade600,
-                    ),
+                    style: _text(11, color: Colors.grey.shade600),
                   ),
                   Text(
                     name.toString(),
-                    style: _text(
-                      20,
-                      weight: FontWeight.w700,
-                    ),
+                    style: _text(20, weight: FontWeight.w700),
                   ),
                   Text(
                     (doctor['spesialis'] ?? 'Dokter').toString(),
-                    style: _text(
-                      10,
-                      color: Colors.grey.shade600,
-                    ),
+                    style: _text(10, color: Colors.grey.shade600),
                   ),
                 ],
               ),
@@ -419,10 +368,7 @@ class _DokterHomePageState extends State<DokterHomePage> {
                 color: Colors.white,
                 shape: BoxShape.circle,
               ),
-              child: const Icon(
-                Icons.notifications_none,
-                color: primary,
-              ),
+              child: const Icon(Icons.notifications_none, color: primary),
             ),
           ],
         ),
@@ -435,10 +381,10 @@ class _DokterHomePageState extends State<DokterHomePage> {
   // =========================
 
   Widget _buildStatistics(
-      int total,
-      int requests,
-      Map<String, dynamic> doctor,
-      ) {
+    int total,
+    int requests,
+    Map<String, dynamic> doctor,
+  ) {
     final rating = doctor['rating'];
 
     return Row(
@@ -472,16 +418,13 @@ class _DokterHomePageState extends State<DokterHomePage> {
   }
 
   Widget _statCard(
-      String title,
-      String value,
-      IconData icon, {
-        bool star = false,
-      }) {
+    String title,
+    String value,
+    IconData icon, {
+    bool star = false,
+  }) {
     return Container(
-      padding: const EdgeInsets.symmetric(
-        horizontal: 10,
-        vertical: 14,
-      ),
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 14),
       decoration: BoxDecoration(
         color: Colors.white,
         borderRadius: BorderRadius.circular(17),
@@ -490,20 +433,13 @@ class _DokterHomePageState extends State<DokterHomePage> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Icon(
-            icon,
-            size: 18,
-            color: star ? Colors.orange : primary,
-          ),
+          Icon(icon, size: 18, color: star ? Colors.orange : primary),
           const SizedBox(height: 7),
           Text(
             title,
             maxLines: 1,
             overflow: TextOverflow.ellipsis,
-            style: _text(
-              9,
-              color: Colors.grey.shade600,
-            ),
+            style: _text(9, color: Colors.grey.shade600),
           ),
           const SizedBox(height: 3),
           Text(
@@ -523,18 +459,14 @@ class _DokterHomePageState extends State<DokterHomePage> {
   // KONSULTASI BERIKUTNYA
   // =========================
 
-  Widget _buildUpcoming(
-      QueryDocumentSnapshot<Map<String, dynamic>> doc,
-      ) {
+  Widget _buildUpcoming(QueryDocumentSnapshot<Map<String, dynamic>> doc) {
     final data = doc.data();
     final date = _date(data['tanggal']);
 
     return Container(
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
-        gradient: const LinearGradient(
-          colors: [primary, darkBlue],
-        ),
+        gradient: const LinearGradient(colors: [primary, darkBlue]),
         borderRadius: BorderRadius.circular(20),
       ),
       child: Column(
@@ -544,10 +476,7 @@ class _DokterHomePageState extends State<DokterHomePage> {
               const CircleAvatar(
                 radius: 24,
                 backgroundColor: Colors.white24,
-                child: Icon(
-                  Icons.person,
-                  color: Colors.white,
-                ),
+                child: Icon(Icons.person, color: Colors.white),
               ),
               const SizedBox(width: 12),
               Expanded(
@@ -565,29 +494,19 @@ class _DokterHomePageState extends State<DokterHomePage> {
                     const SizedBox(height: 4),
                     Text(
                       '${date != null ? "${date.day}/${date.month}/${date.year}" : ""}  ${_getTime(data)} WIB',
-                      style: _text(
-                        10,
-                        color: Colors.white,
-                      ),
+                      style: _text(10, color: Colors.white),
                     ),
                   ],
                 ),
               ),
-              const Icon(
-                Icons.video_call,
-                color: Colors.white,
-                size: 25,
-              ),
+              const Icon(Icons.video_call, color: Colors.white, size: 25),
             ],
           ),
           const SizedBox(height: 17),
           SizedBox(
             width: double.infinity,
             child: ElevatedButton(
-              onPressed: () => _updateStatus(
-                doc.id,
-                'berlangsung',
-              ),
+              onPressed: () => _updateStatus(doc.id, 'berlangsung'),
               style: ElevatedButton.styleFrom(
                 backgroundColor: Colors.white,
                 foregroundColor: primary,
@@ -597,11 +516,7 @@ class _DokterHomePageState extends State<DokterHomePage> {
               ),
               child: Text(
                 'Mulai Konsultasi',
-                style: _text(
-                  11,
-                  weight: FontWeight.w700,
-                  color: primary,
-                ),
+                style: _text(11, weight: FontWeight.w700, color: primary),
               ),
             ),
           ),
@@ -614,9 +529,7 @@ class _DokterHomePageState extends State<DokterHomePage> {
   // PERMINTAAN BARU
   // =========================
 
-  Widget _buildRequest(
-      QueryDocumentSnapshot<Map<String, dynamic>> doc,
-      ) {
+  Widget _buildRequest(QueryDocumentSnapshot<Map<String, dynamic>> doc) {
     final data = doc.data();
 
     return Container(
@@ -634,10 +547,7 @@ class _DokterHomePageState extends State<DokterHomePage> {
               const CircleAvatar(
                 radius: 22,
                 backgroundColor: bg,
-                child: Icon(
-                  Icons.person,
-                  color: primary,
-                ),
+                child: Icon(Icons.person, color: primary),
               ),
               const SizedBox(width: 11),
               Expanded(
@@ -646,18 +556,9 @@ class _DokterHomePageState extends State<DokterHomePage> {
                   children: [
                     Text(
                       _getName(data),
-                      style: _text(
-                        12,
-                        weight: FontWeight.w700,
-                      ),
+                      style: _text(12, weight: FontWeight.w700),
                     ),
-                    Text(
-                      _getTime(data),
-                      style: _text(
-                        10,
-                        color: Colors.grey,
-                      ),
-                    ),
+                    Text(_getTime(data), style: _text(10, color: Colors.grey)),
                   ],
                 ),
               ),
@@ -668,25 +569,17 @@ class _DokterHomePageState extends State<DokterHomePage> {
             (data['keluhan'] ?? 'Tidak ada keterangan keluhan.').toString(),
             maxLines: 3,
             overflow: TextOverflow.ellipsis,
-            style: _text(
-              10,
-              color: Colors.grey.shade700,
-            ),
+            style: _text(10, color: Colors.grey.shade700),
           ),
           const SizedBox(height: 14),
           Row(
             children: [
               Expanded(
                 child: OutlinedButton(
-                  onPressed: () => _updateStatus(
-                    doc.id,
-                    'dibatalkan',
-                  ),
+                  onPressed: () => _updateStatus(doc.id, 'dibatalkan'),
                   style: OutlinedButton.styleFrom(
                     foregroundColor: Colors.red,
-                    side: const BorderSide(
-                      color: Color(0xFFE7A7A7),
-                    ),
+                    side: const BorderSide(color: Color(0xFFE7A7A7)),
                     shape: RoundedRectangleBorder(
                       borderRadius: BorderRadius.circular(25),
                     ),
@@ -704,10 +597,7 @@ class _DokterHomePageState extends State<DokterHomePage> {
               const SizedBox(width: 10),
               Expanded(
                 child: ElevatedButton(
-                  onPressed: () => _updateStatus(
-                    doc.id,
-                    'terjadwal',
-                  ),
+                  onPressed: () => _updateStatus(doc.id, 'terjadwal'),
                   style: ElevatedButton.styleFrom(
                     backgroundColor: green,
                     foregroundColor: Colors.white,
@@ -737,8 +627,8 @@ class _DokterHomePageState extends State<DokterHomePage> {
   // =========================
 
   Widget _buildWeeklyChart(
-      List<QueryDocumentSnapshot<Map<String, dynamic>>> consultations,
-      ) {
+    List<QueryDocumentSnapshot<Map<String, dynamic>>> consultations,
+  ) {
     final now = DateTime.now();
 
     final days = List.generate(7, (index) {
@@ -758,19 +648,13 @@ class _DokterHomePageState extends State<DokterHomePage> {
             dateData.day == date.day;
       }).length;
 
-      return {
-        'day': date,
-        'count': count,
-      };
+      return {'day': date, 'count': count};
     });
 
-    final maxCount = days.fold<int>(
-      0,
-          (max, item) {
-        final count = item['count'] as int;
-        return count > max ? count : max;
-      },
-    );
+    final maxCount = days.fold<int>(0, (max, item) {
+      final count = item['count'] as int;
+      return count > max ? count : max;
+    });
 
     return Container(
       padding: const EdgeInsets.all(17),
@@ -784,10 +668,7 @@ class _DokterHomePageState extends State<DokterHomePage> {
         children: [
           Text(
             'Jumlah pasien 7 hari terakhir',
-            style: _text(
-              13,
-              weight: FontWeight.w700,
-            ),
+            style: _text(13, weight: FontWeight.w700),
           ),
           const SizedBox(height: 22),
           SizedBox(
@@ -799,47 +680,32 @@ class _DokterHomePageState extends State<DokterHomePage> {
                 final count = item['count'] as int;
                 final date = item['day'] as DateTime;
 
-                final height =
-                maxCount == 0 ? 8.0 : 12.0 + (count / maxCount) * 65;
+                final height = maxCount == 0
+                    ? 8.0
+                    : 12.0 + (count / maxCount) * 65;
 
-                const names = [
-                  'Min',
-                  'Sen',
-                  'Sel',
-                  'Rab',
-                  'Kam',
-                  'Jum',
-                  'Sab',
-                ];
+                const names = ['Min', 'Sen', 'Sel', 'Rab', 'Kam', 'Jum', 'Sab'];
 
                 return Column(
                   mainAxisAlignment: MainAxisAlignment.end,
                   children: [
                     Text(
                       '$count',
-                      style: _text(
-                        9,
-                        color: primary,
-                        weight: FontWeight.w600,
-                      ),
+                      style: _text(9, color: primary, weight: FontWeight.w600),
                     ),
                     const SizedBox(height: 4),
                     Container(
                       width: 17,
                       height: height,
                       decoration: BoxDecoration(
-                        color:
-                        count > 0 ? primary : const Color(0xFFDCE8F9),
+                        color: count > 0 ? primary : const Color(0xFFDCE8F9),
                         borderRadius: BorderRadius.circular(8),
                       ),
                     ),
                     const SizedBox(height: 7),
                     Text(
                       names[date.weekday % 7],
-                      style: _text(
-                        9,
-                        color: Colors.grey,
-                      ),
+                      style: _text(9, color: Colors.grey),
                     ),
                   ],
                 );
@@ -865,28 +731,17 @@ class _DokterHomePageState extends State<DokterHomePage> {
       ),
       child: Row(
         children: [
-          const Icon(
-            Icons.check_circle,
-            color: green,
-            size: 23,
-          ),
+          const Icon(Icons.check_circle, color: green, size: 23),
           const SizedBox(width: 10),
           Expanded(
             child: Text(
               'Konsultasi selesai',
-              style: _text(
-                12,
-                weight: FontWeight.w600,
-              ),
+              style: _text(12, weight: FontWeight.w600),
             ),
           ),
           Text(
             '$total',
-            style: _text(
-              16,
-              weight: FontWeight.w700,
-              color: green,
-            ),
+            style: _text(16, weight: FontWeight.w700, color: green),
           ),
         ],
       ),
@@ -898,12 +753,7 @@ class _DokterHomePageState extends State<DokterHomePage> {
   // =========================
 
   Widget _buildComingSoon() {
-    final titles = [
-      'Beranda',
-      'Jadwal',
-      'Pasien',
-      'Profil',
-    ];
+    final titles = ['Beranda', 'Jadwal', 'Pasien', 'Profil'];
 
     final icons = [
       Icons.home_rounded,
@@ -921,124 +771,23 @@ class _DokterHomePageState extends State<DokterHomePage> {
               width: 90,
               height: 90,
               decoration: BoxDecoration(
-                color: primary.withOpacity(0.10),
+                color: primary.withValues(alpha: 0.10),
                 shape: BoxShape.circle,
               ),
-              child: Icon(
-                icons[_selectedIndex],
-                size: 42,
-                color: primary,
-              ),
+              child: Icon(icons[_selectedIndex], size: 42, color: primary),
             ),
             const SizedBox(height: 18),
             Text(
               titles[_selectedIndex],
-              style: _text(
-                20,
-                weight: FontWeight.w700,
-              ),
+              style: _text(20, weight: FontWeight.w700),
             ),
             const SizedBox(height: 8),
             Text(
               'Halaman sedang dalam pengembangan.',
               textAlign: TextAlign.center,
-              style: _text(
-                11,
-                color: Colors.grey,
-              ),
+              style: _text(11, color: Colors.grey),
             ),
           ],
-        ),
-      ),
-    );
-  }
-
-  // =========================
-  // BOTTOM NAVIGATION BAR
-  // =========================
-
-  Widget _buildBottomNav() {
-    final items = [
-      {
-        'icon': Icons.home_rounded,
-        'title': 'Beranda',
-      },
-      {
-        'icon': Icons.calendar_month_rounded,
-        'title': 'Jadwal',
-      },
-      {
-        'icon': Icons.people_alt_rounded,
-        'title': 'Pasien',
-      },
-      {
-        'icon': Icons.person_rounded,
-        'title': 'Profil',
-      },
-    ];
-
-    return Container(
-      padding: const EdgeInsets.symmetric(
-        horizontal: 12,
-        vertical: 9,
-      ),
-      decoration: BoxDecoration(
-        color: Colors.white,
-        border: const Border(
-          top: BorderSide(color: border),
-        ),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withOpacity(0.04),
-            blurRadius: 10,
-            offset: const Offset(0, -3),
-          ),
-        ],
-      ),
-      child: SafeArea(
-        top: false,
-        child: Row(
-          children: List.generate(items.length, (index) {
-            final selected = _selectedIndex == index;
-
-            return Expanded(
-              child: GestureDetector(
-                behavior: HitTestBehavior.opaque,
-                onTap: () {
-                  setState(() {
-                    _selectedIndex = index;
-                  });
-                },
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    AnimatedContainer(
-                      duration: const Duration(milliseconds: 200),
-                      padding: const EdgeInsets.all(9),
-                      decoration: BoxDecoration(
-                        color: selected ? primary : Colors.transparent,
-                        shape: BoxShape.circle,
-                      ),
-                      child: Icon(
-                        items[index]['icon'] as IconData,
-                        size: 19,
-                        color: selected ? Colors.white : Colors.grey.shade600,
-                      ),
-                    ),
-                    const SizedBox(height: 4),
-                    Text(
-                      items[index]['title'] as String,
-                      style: _text(
-                        9,
-                        weight: selected ? FontWeight.w700 : FontWeight.w500,
-                        color: selected ? primary : Colors.grey.shade600,
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-            );
-          }),
         ),
       ),
     );
@@ -1048,10 +797,7 @@ class _DokterHomePageState extends State<DokterHomePage> {
   // KARTU KOSONG
   // =========================
 
-  Widget _emptyCard(
-      String message,
-      IconData icon,
-      ) {
+  Widget _emptyCard(String message, IconData icon) {
     return Container(
       width: double.infinity,
       padding: const EdgeInsets.all(25),
@@ -1062,19 +808,12 @@ class _DokterHomePageState extends State<DokterHomePage> {
       ),
       child: Column(
         children: [
-          Icon(
-            icon,
-            color: Colors.grey.shade400,
-            size: 32,
-          ),
+          Icon(icon, color: Colors.grey.shade400, size: 32),
           const SizedBox(height: 9),
           Text(
             message,
             textAlign: TextAlign.center,
-            style: _text(
-              11,
-              color: Colors.grey,
-            ),
+            style: _text(11, color: Colors.grey),
           ),
         ],
       ),
@@ -1162,9 +901,7 @@ class _DokterJadwalPageState extends State<DokterJadwalPage> {
     'Des',
   ];
 
-  final Map<String, List<_Slot>> _slots = {
-    for (final d in _days) d: <_Slot>[],
-  };
+  final Map<String, List<_Slot>> _slots = {for (final d in _days) d: <_Slot>[]};
 
   int _selectedDay = 0;
   bool _chat = true;
@@ -1183,10 +920,10 @@ class _DokterJadwalPageState extends State<DokterJadwalPage> {
   List<_Slot> get _currentSlots => _slots[_dayKey]!;
 
   TextStyle _text(
-      double size, {
-        FontWeight weight = FontWeight.normal,
-        Color color = const Color(0xFF26364A),
-      }) {
+    double size, {
+    FontWeight weight = FontWeight.normal,
+    Color color = const Color(0xFF26364A),
+  }) {
     return GoogleFonts.poppins(
       fontSize: size,
       fontWeight: weight,
@@ -1274,16 +1011,13 @@ class _DokterJadwalPageState extends State<DokterJadwalPage> {
 
       await _doctorRef.set({
         'jadwalPraktik': jadwal,
-        'jenisKonsultasi': [
-          if (_chat) 'chat',
-          if (_videoCall) 'video_call',
-        ],
+        'jenisKonsultasi': [if (_chat) 'chat', if (_videoCall) 'video_call'],
         'cuti': _leave == null
             ? FieldValue.delete()
             : {
-          'mulai': Timestamp.fromDate(_leave!.start),
-          'selesai': Timestamp.fromDate(_leave!.end),
-        },
+                'mulai': Timestamp.fromDate(_leave!.start),
+                'selesai': Timestamp.fromDate(_leave!.end),
+              },
         'jadwalDiperbarui': FieldValue.serverTimestamp(),
       }, SetOptions(merge: true));
 
@@ -1346,7 +1080,7 @@ class _DokterJadwalPageState extends State<DokterJadwalPage> {
     }
 
     final overlap = _currentSlots.any(
-          (s) => slot.startMin < s.endMin && slot.endMin > s.startMin,
+      (s) => slot.startMin < s.endMin && slot.endMin > s.startMin,
     );
     if (overlap) {
       Get.snackbar(
@@ -1541,7 +1275,7 @@ class _DokterJadwalPageState extends State<DokterJadwalPage> {
             Switch(
               value: s.active,
               onChanged: (v) => setState(() => s.active = v),
-              activeColor: Colors.white,
+              activeThumbColor: Colors.white,
               activeTrackColor: primary,
               inactiveThumbColor: Colors.white,
               inactiveTrackColor: const Color(0xFFD5DEEA),
@@ -1564,8 +1298,11 @@ class _DokterJadwalPageState extends State<DokterJadwalPage> {
       ),
       child: Column(
         children: [
-          Icon(Icons.event_busy_outlined,
-              color: Colors.grey.shade400, size: 30),
+          Icon(
+            Icons.event_busy_outlined,
+            color: Colors.grey.shade400,
+            size: 30,
+          ),
           const SizedBox(height: 8),
           Text(
             'Belum ada jam praktik di hari $_dayKey.',
@@ -1582,14 +1319,14 @@ class _DokterJadwalPageState extends State<DokterJadwalPage> {
       onTap: _addSlot,
       child: CustomPaint(
         painter: _DashedBorderPainter(
-          color: primary.withOpacity(0.55),
+          color: primary.withValues(alpha: 0.55),
           radius: 16,
         ),
         child: Container(
           height: 48,
           alignment: Alignment.center,
           decoration: BoxDecoration(
-            color: primary.withOpacity(0.05),
+            color: primary.withValues(alpha: 0.05),
             borderRadius: BorderRadius.circular(16),
           ),
           child: Row(
@@ -1621,14 +1358,14 @@ class _DokterJadwalPageState extends State<DokterJadwalPage> {
             child: _checkOption(
               'Chat',
               _chat,
-                  (v) => setState(() => _chat = v),
+              (v) => setState(() => _chat = v),
             ),
           ),
           Expanded(
             child: _checkOption(
               'Video Call',
               _videoCall,
-                  (v) => setState(() => _videoCall = v),
+              (v) => setState(() => _videoCall = v),
             ),
           ),
         ],
@@ -1691,8 +1428,9 @@ class _DokterJadwalPageState extends State<DokterJadwalPage> {
                   style: _text(
                     12,
                     weight: FontWeight.w500,
-                    color:
-                    _leave == null ? Colors.grey : const Color(0xFF26364A),
+                    color: _leave == null
+                        ? Colors.grey
+                        : const Color(0xFF26364A),
                   ),
                 ),
               ),
@@ -1704,8 +1442,11 @@ class _DokterJadwalPageState extends State<DokterJadwalPage> {
                     child: Icon(Icons.close, size: 17, color: Colors.grey),
                   ),
                 ),
-              const Icon(Icons.calendar_month_outlined,
-                  size: 18, color: primary),
+              const Icon(
+                Icons.calendar_month_outlined,
+                size: 18,
+                color: primary,
+              ),
             ],
           ),
         ),
@@ -1746,7 +1487,7 @@ class _DokterJadwalPageState extends State<DokterJadwalPage> {
         style: ElevatedButton.styleFrom(
           backgroundColor: primary,
           foregroundColor: Colors.white,
-          disabledBackgroundColor: primary.withOpacity(0.6),
+          disabledBackgroundColor: primary.withValues(alpha: 0.6),
           elevation: 0,
           shape: RoundedRectangleBorder(
             borderRadius: BorderRadius.circular(25),
@@ -1754,17 +1495,17 @@ class _DokterJadwalPageState extends State<DokterJadwalPage> {
         ),
         child: _saving
             ? const SizedBox(
-          width: 20,
-          height: 20,
-          child: CircularProgressIndicator(
-            strokeWidth: 2,
-            color: Colors.white,
-          ),
-        )
+                width: 20,
+                height: 20,
+                child: CircularProgressIndicator(
+                  strokeWidth: 2,
+                  color: Colors.white,
+                ),
+              )
             : Text(
-          'Simpan Jadwal',
-          style: _text(13, weight: FontWeight.w700, color: Colors.white),
-        ),
+                'Simpan Jadwal',
+                style: _text(13, weight: FontWeight.w700, color: Colors.white),
+              ),
       ),
     );
   }

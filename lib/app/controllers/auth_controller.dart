@@ -288,6 +288,10 @@ class AuthController extends GetxController {
     required String spesialis,
     required String nomorStr,
     required String tempatPraktik,
+    String? fotoUrl,
+    String? dokumenStrUrl,
+    double? lokasiLat,
+    double? lokasiLng,
   }) async {
     try {
       isLoading.value = true;
@@ -326,6 +330,13 @@ class AuthController extends GetxController {
             'spesialis': spesialis,
             'nomorStr': nomorStr,
             'tempatPraktik': tempatPraktik,
+            if (fotoUrl != null && fotoUrl.isNotEmpty) 'fotoUrl': fotoUrl,
+            if (dokumenStrUrl != null && dokumenStrUrl.isNotEmpty)
+              'dokumenStrUrl': dokumenStrUrl,
+            if (lokasiLat != null && lokasiLng != null) ...{
+              'lokasiLat': lokasiLat,
+              'lokasiLng': lokasiLng,
+            },
             'createdAt': FieldValue.serverTimestamp(),
           });
 

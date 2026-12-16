@@ -1,14 +1,16 @@
 import 'dart:async';
-import 'dart:io';
 import 'dart:math' as math;
+import 'dart:typed_data';
 
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
 import 'package:geolocator/geolocator.dart';
 import 'package:get/get.dart';
 import 'package:image_picker/image_picker.dart';
 
+import '../../controllers/izin_service.dart';
 import '../../controllers/lokasi_service.dart';
 import '../../theme/sehatku_dark.dart';
 
@@ -32,7 +34,7 @@ class _TrackerLariPageState extends State<TrackerLariPage> {
   double _jarakM = 0;
   int _detik = 0;
   String _alamat = '-';
-  String? _fotoPath;
+  Uint8List? _fotoBytes;
 
   StreamSubscription<Position>? _sub;
   Timer? _timer;
@@ -72,17 +74,17 @@ class _TrackerLariPageState extends State<TrackerLariPage> {
       _izinDitolak = false;
     });
 
-    final err = await LokasiService.cekIzin();
-    if (err != null) {
+    final izin = await LokasiService.cekIzinDetail();
+    if (!izin.ok) {
       setState(() {
-        _error = err;
-        _izinDitolak = true;
+        _error = izin.pesan;
+        _izinDitolak = izin.permanen;
       });
       return; // tidak crash, user dapat pesan
     }
 
     try {
-      final awal = await Geolocator.getCurrentPosition();
+      final awal = await LokasiService.posisiSekarang();
       _rute
         ..clear()
         ..add(awal);
@@ -120,11 +122,13 @@ class _TrackerLariPageState extends State<TrackerLariPage> {
   }
 
   Future<void> _ambilFoto(ImageSource src) async {
-    try {
-      final f = await ImagePicker().pickImage(source: src, imageQuality: 80);
-      if (f != null) setState(() => _fotoPath = f.path);
-    } catch (_) {
-      Get.snackbar('Foto', 'Tidak bisa mengakses kamera/galeri. Cek izin aplikasi.');
+    final media = await MediaService.ambilGambar(
+      src,
+      context: context,
+      imageQuality: 80,
+    );
+    if (media != null && mounted) {
+      setState(() => _fotoBytes = media.bytes);
     }
   }
 
@@ -232,16 +236,30 @@ class _TrackerLariPageState extends State<TrackerLariPage> {
               left: 14,
               top: 12,
               right: 14,
-              child: Row(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Icon(Icons.place_rounded, size: 14, color: p.accent),
-                  const SizedBox(width: 4),
-                  Expanded(
-                    child: Text(_alamat,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: p.t(11, color: p.muted)),
+                  Row(
+                    children: [
+                      Icon(Icons.place_rounded, size: 14, color: p.accent),
+                      const SizedBox(width: 4),
+                      Expanded(
+                        child: Text(_alamat,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: p.t(11, color: p.muted)),
+                      ),
+                    ],
                   ),
+                  if (_rute.isNotEmpty)
+                    Padding(
+                      padding: const EdgeInsets.only(left: 18, top: 2),
+                      child: Text(
+                        '${_rute.last.latitude.toStringAsFixed(5)}, '
+                        '${_rute.last.longitude.toStringAsFixed(5)}',
+                        style: p.t(10, color: p.muted),
+                      ),
+                    ),
                 ],
               ),
             ),
@@ -294,11 +312,9 @@ class _TrackerLariPageState extends State<TrackerLariPage> {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Text(_error!, style: p.t(12, color: Pal.danger)),
-          if (_izinDitolak)
+          if (_izinDitolak && !kIsWeb)
             TextButton(
-              onPressed: () async {
-                await Geolocator.openAppSettings();
-              },
+              onPressed: IzinService.bukaPengaturan,
               child: Text('Buka Pengaturan',
                   style: p.t(12, w: FontWeight.w800, color: p.accent)),
             ),
@@ -315,10 +331,10 @@ class _TrackerLariPageState extends State<TrackerLariPage> {
       decoration: p.card(r: 20),
       child: Row(
         children: [
-          if (_fotoPath != null)
+          if (_fotoBytes != null)
             ClipRRect(
               borderRadius: BorderRadius.circular(12),
-              child: Image.file(File(_fotoPath!),
+              child: Image.memory(_fotoBytes!,
                   width: 56, height: 56, fit: BoxFit.cover),
             )
           else

@@ -3,21 +3,43 @@ import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 
+import '../../controllers/izin_service.dart';
+import '../../controllers/lokasi_service.dart';
 import '../../theme/sehatku_dark.dart';
 
 // ───────────────────────── KONSTANTA & HELPER ─────────────────────────
 
 const _hariPendek = ['Sen', 'Sel', 'Rab', 'Kam', 'Jum', 'Sab', 'Min'];
 const _hariPanjang = [
-  'Senin', 'Selasa', 'Rabu', 'Kamis', 'Jumat', 'Sabtu', 'Minggu'
+  'Senin',
+  'Selasa',
+  'Rabu',
+  'Kamis',
+  'Jumat',
+  'Sabtu',
+  'Minggu',
 ];
 const _bulan = [
-  'Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni', 'Juli',
-  'Agustus', 'September', 'Oktober', 'November', 'Desember'
+  'Januari',
+  'Februari',
+  'Maret',
+  'April',
+  'Mei',
+  'Juni',
+  'Juli',
+  'Agustus',
+  'September',
+  'Oktober',
+  'November',
+  'Desember',
 ];
 const _slotDefault = ['09:00', '10:00', '11:00', '13:00', '14:00', '15:00'];
 const _spesialisList = [
-  'Dokter Umum', 'Ahli Gizi', 'Dokter Anak', 'Dokter Olahraga', 'Geriatri'
+  'Dokter Umum',
+  'Ahli Gizi',
+  'Dokter Anak',
+  'Dokter Olahraga',
+  'Geriatri',
 ];
 
 String _key(DateTime d) =>
@@ -30,8 +52,13 @@ double _bot(BuildContext c) => MediaQuery.of(c).padding.bottom;
 
 bool _slotMasihAda(DateTime day, String jam) {
   final s = jam.split(':');
-  final t = DateTime(day.year, day.month, day.day, int.tryParse(s[0]) ?? 0,
-      s.length > 1 ? int.tryParse(s[1]) ?? 0 : 0);
+  final t = DateTime(
+    day.year,
+    day.month,
+    day.day,
+    int.tryParse(s[0]) ?? 0,
+    s.length > 1 ? int.tryParse(s[1]) ?? 0 : 0,
+  );
   return t.isAfter(DateTime.now());
 }
 
@@ -44,8 +71,11 @@ Widget _info(Pal p, IconData icon, String teks) {
       children: [
         Icon(icon, color: p.muted, size: 30),
         const SizedBox(height: 8),
-        Text(teks,
-            textAlign: TextAlign.center, style: p.t(12, color: p.muted)),
+        Text(
+          teks,
+          textAlign: TextAlign.center,
+          style: p.t(12, color: p.muted),
+        ),
       ],
     ),
   );
@@ -64,9 +94,10 @@ Widget _onlineDot(Pal p, bool online) {
         ),
       ),
       const SizedBox(width: 4),
-      Text(online ? 'Online' : 'Offline',
-          style: p.t(11,
-              w: FontWeight.w600, color: online ? Pal.ok : p.muted)),
+      Text(
+        online ? 'Online' : 'Offline',
+        style: p.t(11, w: FontWeight.w600, color: online ? Pal.ok : p.muted),
+      ),
     ],
   );
 }
@@ -93,6 +124,8 @@ class DokterModel {
   final List<int> hari;
   final List<String> jam;
   final List<Map<String, dynamic>> ulasan;
+  final double? lokasiLat;
+  final double? lokasiLng;
 
   const DokterModel({
     required this.id,
@@ -109,6 +142,8 @@ class DokterModel {
     required this.hari,
     required this.jam,
     required this.ulasan,
+    this.lokasiLat,
+    this.lokasiLng,
   });
 
   factory DokterModel.fromDoc(DocumentSnapshot<Map<String, dynamic>> d) {
@@ -129,17 +164,19 @@ class DokterModel {
       bantu: strs(m['bantu']),
       hari: m['jadwalHari'] is List
           ? (m['jadwalHari'] as List)
-          .whereType<num>()
-          .map((e) => e.toInt())
-          .toList()
+                .whereType<num>()
+                .map((e) => e.toInt())
+                .toList()
           : <int>[],
       jam: strs(m['jamPraktik']),
       ulasan: m['ulasan'] is List
           ? (m['ulasan'] as List)
-          .whereType<Map>()
-          .map((e) => Map<String, dynamic>.from(e))
-          .toList()
+                .whereType<Map>()
+                .map((e) => Map<String, dynamic>.from(e))
+                .toList()
           : <Map<String, dynamic>>[],
+      lokasiLat: (m['lokasiLat'] as num?)?.toDouble(),
+      lokasiLng: (m['lokasiLng'] as num?)?.toDouble(),
     );
   }
 
@@ -158,8 +195,11 @@ class DokterModel {
       if (!praktikPada(day)) continue;
       for (final j in slot) {
         if (!_slotMasihAda(day, j)) continue;
-        final label =
-        i == 0 ? 'hari ini' : i == 1 ? 'besok' : _hariPanjang[day.weekday - 1];
+        final label = i == 0
+            ? 'hari ini'
+            : i == 1
+            ? 'besok'
+            : _hariPanjang[day.weekday - 1];
         return 'Tersedia $label $j';
       }
     }
@@ -180,13 +220,60 @@ class _DokterListPageState extends State<DokterListPage> {
   final _q = TextEditingController();
   String _filter = 'Semua';
   bool _onlineSaja = false;
+  double? _userLat;
+  double? _userLng;
+  String? _userAlamat;
+  bool _loadingLokasi = false;
 
   late final Stream<QuerySnapshot<Map<String, dynamic>>> _stream =
-  FirebaseFirestore.instance
-      .collection('users')
-      .where('role', isEqualTo: 'dokter')
-      .where('status', isEqualTo: 'active')
-      .snapshots();
+      FirebaseFirestore.instance
+          .collection('users')
+          .where('role', isEqualTo: 'dokter')
+          .where('status', isEqualTo: 'active')
+          .snapshots();
+
+  Future<void> _deteksiLokasi() async {
+    if (_loadingLokasi) return;
+    setState(() => _loadingLokasi = true);
+    try {
+      final izin = await LokasiService.cekIzinDetail();
+      if (!izin.ok) {
+        IzinService.tampilkanErrorIzin('Izin Lokasi', izin);
+        return;
+      }
+      final pos = await LokasiService.posisiSekarang();
+      final alamat = await LokasiService.alamat(pos.latitude, pos.longitude);
+      if (!mounted) return;
+      setState(() {
+        _userLat = pos.latitude;
+        _userLng = pos.longitude;
+        _userAlamat = alamat;
+      });
+    } catch (_) {
+      Get.snackbar(
+        'Lokasi',
+        'Gagal membaca lokasi saat ini.',
+        snackPosition: SnackPosition.BOTTOM,
+      );
+    } finally {
+      if (mounted) setState(() => _loadingLokasi = false);
+    }
+  }
+
+  double? _jarakKm(DokterModel d) {
+    if (_userLat == null ||
+        _userLng == null ||
+        d.lokasiLat == null ||
+        d.lokasiLng == null) {
+      return null;
+    }
+    return LokasiService.hitungJarakKm(
+      _userLat!,
+      _userLng!,
+      d.lokasiLat!,
+      d.lokasiLng!,
+    );
+  }
 
   @override
   void dispose() {
@@ -209,11 +296,15 @@ class _DokterListPageState extends State<DokterListPage> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text('Konsultasi Sehat',
-                        style: p.t(26, w: FontWeight.w800, ls: -0.5)),
+                    Text(
+                      'Konsultasi Sehat',
+                      style: p.t(26, w: FontWeight.w800, ls: -0.5),
+                    ),
                     const SizedBox(height: 2),
-                    Text('Temukan ahli yang tepat untukmu',
-                        style: p.t(12, color: p.muted)),
+                    Text(
+                      'Temukan ahli yang tepat untukmu',
+                      style: p.t(12, color: p.muted),
+                    ),
                   ],
                 ),
               ),
@@ -237,8 +328,11 @@ class _DokterListPageState extends State<DokterListPage> {
                       border: InputBorder.none,
                       hintText: 'Cari dokter atau spesialis',
                       hintStyle: p.t(13, color: p.muted),
-                      prefixIcon:
-                      Icon(Icons.search_rounded, size: 20, color: p.muted),
+                      prefixIcon: Icon(
+                        Icons.search_rounded,
+                        size: 20,
+                        color: p.muted,
+                      ),
                       contentPadding: const EdgeInsets.symmetric(vertical: 14),
                     ),
                   ),
@@ -256,8 +350,11 @@ class _DokterListPageState extends State<DokterListPage> {
                     border: Border.all(color: p.border),
                     boxShadow: p.shadow,
                   ),
-                  child: Icon(Icons.tune_rounded,
-                      size: 20, color: _onlineSaja ? Colors.white : p.text),
+                  child: Icon(
+                    Icons.tune_rounded,
+                    size: 20,
+                    color: _onlineSaja ? Colors.white : p.text,
+                  ),
                 ),
               ),
             ],
@@ -265,16 +362,49 @@ class _DokterListPageState extends State<DokterListPage> {
           if (_onlineSaja)
             Padding(
               padding: const EdgeInsets.only(top: 6, left: 4),
-              child: Text('Hanya menampilkan dokter yang sedang online',
-                  style: p.t(11, color: p.accent)),
+              child: Text(
+                'Hanya menampilkan dokter yang sedang online',
+                style: p.t(11, color: p.accent),
+              ),
             ),
+          const SizedBox(height: 10),
+          GestureDetector(
+            onTap: _deteksiLokasi,
+            child: Container(
+              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+              decoration: p.card(r: 20),
+              child: Row(
+                children: [
+                  Icon(Icons.my_location_rounded, size: 17, color: p.accent),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: Text(
+                      _loadingLokasi
+                          ? 'Mendeteksi lokasi...'
+                          : (_userAlamat ??
+                                'Deteksi lokasiku untuk cek jarak praktik'),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: p.t(
+                        12,
+                        w: FontWeight.w600,
+                        color: _userAlamat == null ? p.muted : p.text,
+                      ),
+                    ),
+                  ),
+                  if (_userLat != null && !_loadingLokasi)
+                    Icon(Icons.check_circle_rounded, size: 16, color: Pal.ok),
+                ],
+              ),
+            ),
+          ),
           const SizedBox(height: 12),
           SizedBox(
             height: 38,
             child: ListView.separated(
               scrollDirection: Axis.horizontal,
               itemCount: filters.length,
-              separatorBuilder: (_, __) => const SizedBox(width: 8),
+              separatorBuilder: (_, _) => const SizedBox(width: 8),
               itemBuilder: (_, i) {
                 final sel = _filter == filters[i];
                 return GestureDetector(
@@ -288,10 +418,14 @@ class _DokterListPageState extends State<DokterListPage> {
                       borderRadius: BorderRadius.circular(20),
                       border: Border.all(color: p.border),
                     ),
-                    child: Text(filters[i],
-                        style: p.t(12,
-                            w: FontWeight.w700,
-                            color: sel ? Colors.white : p.text)),
+                    child: Text(
+                      filters[i],
+                      style: p.t(
+                        12,
+                        w: FontWeight.w700,
+                        color: sel ? Colors.white : p.text,
+                      ),
+                    ),
                   ),
                 );
               },
@@ -302,8 +436,11 @@ class _DokterListPageState extends State<DokterListPage> {
             stream: _stream,
             builder: (context, snap) {
               if (snap.hasError) {
-                return _info(p, Icons.error_outline,
-                    'Gagal memuat daftar dokter.\n${snap.error}');
+                return _info(
+                  p,
+                  Icons.error_outline,
+                  'Gagal memuat daftar dokter.\n${snap.error}',
+                );
               }
               if (!snap.hasData) {
                 return const Padding(
@@ -312,24 +449,35 @@ class _DokterListPageState extends State<DokterListPage> {
                 );
               }
               final q = _q.text.trim().toLowerCase();
-              final list = snap.data!.docs.map(DokterModel.fromDoc).where((d) {
-                if (_filter != 'Semua' && d.spesialis != _filter) return false;
-                if (_onlineSaja && d.online != true) return false;
-                if (q.isEmpty) return true;
-                return d.nama.toLowerCase().contains(q) ||
-                    d.spesialis.toLowerCase().contains(q) ||
-                    d.tempat.toLowerCase().contains(q);
-              }).toList()
-                ..sort((a, b) {
-                  final oa = a.online == true ? 0 : 1;
-                  final ob = b.online == true ? 0 : 1;
-                  if (oa != ob) return oa.compareTo(ob);
-                  return a.nama.toLowerCase().compareTo(b.nama.toLowerCase());
-                });
+              final list =
+                  snap.data!.docs.map(DokterModel.fromDoc).where((d) {
+                    if (_filter != 'Semua' && d.spesialis != _filter)
+                      return false;
+                    if (_onlineSaja && d.online != true) return false;
+                    if (q.isEmpty) return true;
+                    return d.nama.toLowerCase().contains(q) ||
+                        d.spesialis.toLowerCase().contains(q) ||
+                        d.tempat.toLowerCase().contains(q);
+                  }).toList()..sort((a, b) {
+                    final da = _jarakKm(a);
+                    final db = _jarakKm(b);
+                    if (da != null && db != null && da != db) {
+                      return da.compareTo(db);
+                    }
+                    if (da != null && db == null) return -1;
+                    if (da == null && db != null) return 1;
+                    final oa = a.online == true ? 0 : 1;
+                    final ob = b.online == true ? 0 : 1;
+                    if (oa != ob) return oa.compareTo(ob);
+                    return a.nama.toLowerCase().compareTo(b.nama.toLowerCase());
+                  });
 
               if (list.isEmpty) {
-                return _info(p, Icons.local_hospital_outlined,
-                    'Belum ada tenaga kesehatan yang tersedia.');
+                return _info(
+                  p,
+                  Icons.local_hospital_outlined,
+                  'Belum ada tenaga kesehatan yang tersedia.',
+                );
               }
               return Column(
                 children: [
@@ -349,18 +497,31 @@ class _DokterListPageState extends State<DokterListPage> {
   Widget _card(Pal p, DokterModel d) {
     final meta = <Widget>[];
     if (d.rating != null) {
-      meta.add(Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          const Icon(Icons.star_rounded, size: 14, color: Color(0xFFF59E0B)),
-          const SizedBox(width: 2),
-          Text(d.rating!.toStringAsFixed(1),
-              style: p.t(11, w: FontWeight.w700)),
-        ],
-      ));
+      meta.add(
+        Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            const Icon(Icons.star_rounded, size: 14, color: Color(0xFFF59E0B)),
+            const SizedBox(width: 2),
+            Text(
+              d.rating!.toStringAsFixed(1),
+              style: p.t(11, w: FontWeight.w700),
+            ),
+          ],
+        ),
+      );
     }
     if (d.pengalaman != null) {
       meta.add(Text('${d.pengalaman} tahun', style: p.t(11, color: p.muted)));
+    }
+    final jarak = _jarakKm(d);
+    if (jarak != null) {
+      meta.add(
+        Text(
+          '${jarak.toStringAsFixed(1)} km',
+          style: p.t(11, w: FontWeight.w700, color: p.accent),
+        ),
+      );
     }
     if (d.online != null) meta.add(_onlineDot(p, d.online!));
 
@@ -387,10 +548,12 @@ class _DokterListPageState extends State<DokterListPage> {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Text(d.nama,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: p.t(15, w: FontWeight.w800)),
+                      Text(
+                        d.nama,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: p.t(15, w: FontWeight.w800),
+                      ),
                       const SizedBox(height: 2),
                       Text(d.spesialis, style: p.t(12, color: p.muted)),
                       const SizedBox(height: 6),
@@ -402,10 +565,12 @@ class _DokterListPageState extends State<DokterListPage> {
                           children: withDots,
                         )
                       else if (d.tempat.isNotEmpty)
-                        Text(d.tempat,
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: p.t(11, color: p.muted)),
+                        Text(
+                          d.tempat,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: p.t(11, color: p.muted),
+                        ),
                     ],
                   ),
                 ),
@@ -417,21 +582,26 @@ class _DokterListPageState extends State<DokterListPage> {
                 Icon(Icons.schedule_rounded, size: 15, color: p.accent),
                 const SizedBox(width: 6),
                 Expanded(
-                  child: Text(d.infoTersedia(),
-                      style: p.t(11, w: FontWeight.w600, color: p.accent)),
+                  child: Text(
+                    d.infoTersedia(),
+                    style: p.t(11, w: FontWeight.w600, color: p.accent),
+                  ),
                 ),
                 GestureDetector(
                   onTap: buka,
                   child: Container(
-                    padding:
-                    const EdgeInsets.symmetric(horizontal: 22, vertical: 9),
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 22,
+                      vertical: 9,
+                    ),
                     decoration: BoxDecoration(
                       gradient: const LinearGradient(colors: Pal.gradient),
                       borderRadius: BorderRadius.circular(20),
                     ),
-                    child: Text('Lihat',
-                        style: p.t(12,
-                            w: FontWeight.w800, color: Colors.white)),
+                    child: Text(
+                      'Lihat',
+                      style: p.t(12, w: FontWeight.w800, color: Colors.white),
+                    ),
                   ),
                 ),
               ],
@@ -466,8 +636,11 @@ class _DokterDetailPageState extends State<DokterDetailPage> {
             : FieldValue.arrayUnion([widget.dokter.id]),
       });
     } catch (_) {
-      Get.snackbar('Gagal', 'Favorit tidak bisa diubah.',
-          snackPosition: SnackPosition.BOTTOM);
+      Get.snackbar(
+        'Gagal',
+        'Favorit tidak bisa diubah.',
+        snackPosition: SnackPosition.BOTTOM,
+      );
     }
   }
 
@@ -498,18 +671,21 @@ class _DokterDetailPageState extends State<DokterDetailPage> {
                     mainAxisAlignment: MainAxisAlignment.spaceBetween,
                     children: [
                       SkRoundButton(
-                          icon: Icons.arrow_back_rounded,
-                          onTap: () => Get.back()),
+                        icon: Icons.arrow_back_rounded,
+                        onTap: () => Get.back(),
+                      ),
                       StreamBuilder<DocumentSnapshot<Map<String, dynamic>>>(
                         stream: uid == null
                             ? null
                             : FirebaseFirestore.instance
-                            .collection('users')
-                            .doc(uid)
-                            .snapshots(),
+                                  .collection('users')
+                                  .doc(uid)
+                                  .snapshots(),
                         builder: (context, s) {
-                          final fav = (s.data?.data()?['favorit'] as List?)
-                              ?.contains(d.id) ??
+                          final fav =
+                              (s.data?.data()?['favorit'] as List?)?.contains(
+                                d.id,
+                              ) ??
                               false;
                           return SkRoundButton(
                             icon: fav
@@ -540,30 +716,37 @@ class _DokterDetailPageState extends State<DokterDetailPage> {
                                 padding: const EdgeInsets.all(4),
                                 decoration: BoxDecoration(
                                   shape: BoxShape.circle,
-                                  border: Border.all(
-                                      color: p.soft, width: 3),
+                                  border: Border.all(color: p.soft, width: 3),
                                 ),
                                 child: SkAvatar(
-                                    foto: d.foto, nama: d.nama, size: 96),
+                                  foto: d.foto,
+                                  nama: d.nama,
+                                  size: 96,
+                                ),
                               ),
                               const SizedBox(height: 12),
-                              Text(d.nama,
-                                  textAlign: TextAlign.center,
-                                  style: p.t(22, w: FontWeight.w800, ls: -0.3)),
+                              Text(
+                                d.nama,
+                                textAlign: TextAlign.center,
+                                style: p.t(22, w: FontWeight.w800, ls: -0.3),
+                              ),
                               const SizedBox(height: 2),
-                              Text(d.spesialis,
-                                  style: p.t(13, color: p.muted)),
+                              Text(d.spesialis, style: p.t(13, color: p.muted)),
                               if (d.tempat.isNotEmpty) ...[
                                 const SizedBox(height: 2),
-                                Text(d.tempat,
-                                    textAlign: TextAlign.center,
-                                    style: p.t(11, color: p.muted)),
+                                Text(
+                                  d.tempat,
+                                  textAlign: TextAlign.center,
+                                  style: p.t(11, color: p.muted),
+                                ),
                               ],
                               if (d.online != null) ...[
                                 const SizedBox(height: 10),
                                 Container(
                                   padding: const EdgeInsets.symmetric(
-                                      horizontal: 12, vertical: 5),
+                                    horizontal: 12,
+                                    vertical: 5,
+                                  ),
                                   decoration: BoxDecoration(
                                     color: p.soft,
                                     borderRadius: BorderRadius.circular(14),
@@ -579,23 +762,28 @@ class _DokterDetailPageState extends State<DokterDetailPage> {
                         Row(
                           children: [
                             Expanded(
-                                child: _stat(
-                                    p,
-                                    d.pengalaman == null
-                                        ? '-'
-                                        : '${d.pengalaman} th',
-                                    'Pengalaman')),
+                              child: _stat(
+                                p,
+                                d.pengalaman == null
+                                    ? '-'
+                                    : '${d.pengalaman} th',
+                                'Pengalaman',
+                              ),
+                            ),
                             const SizedBox(width: 8),
                             Expanded(
-                                child: _stat(p, _pasien(d.pasien), 'Pasien')),
+                              child: _stat(p, _pasien(d.pasien), 'Pasien'),
+                            ),
                             const SizedBox(width: 8),
                             Expanded(
-                                child: _stat(
-                                    p,
-                                    d.rating == null
-                                        ? '-'
-                                        : '★ ${d.rating!.toStringAsFixed(1)}',
-                                    'Rating')),
+                              child: _stat(
+                                p,
+                                d.rating == null
+                                    ? '-'
+                                    : '★ ${d.rating!.toStringAsFixed(1)}',
+                                'Rating',
+                              ),
+                            ),
                           ],
                         ),
                         const SizedBox(height: 12),
@@ -607,8 +795,10 @@ class _DokterDetailPageState extends State<DokterDetailPage> {
                           child: Column(
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
-                              Text('Tentang',
-                                  style: p.t(15, w: FontWeight.w800)),
+                              Text(
+                                'Tentang',
+                                style: p.t(15, w: FontWeight.w800),
+                              ),
                               const SizedBox(height: 6),
                               Text(
                                 tentang.isEmpty
@@ -623,85 +813,106 @@ class _DokterDetailPageState extends State<DokterDetailPage> {
                               if (tentang.length > 120)
                                 GestureDetector(
                                   onTap: () => setState(
-                                          () => _tentangOpen = !_tentangOpen),
+                                    () => _tentangOpen = !_tentangOpen,
+                                  ),
                                   child: Padding(
                                     padding: const EdgeInsets.only(top: 6),
                                     child: Text(
-                                        _tentangOpen
-                                            ? 'Tutup'
-                                            : 'Selengkapnya',
-                                        style: p.t(12,
-                                            w: FontWeight.w700,
-                                            color: p.accent)),
+                                      _tentangOpen ? 'Tutup' : 'Selengkapnya',
+                                      style: p.t(
+                                        12,
+                                        w: FontWeight.w700,
+                                        color: p.accent,
+                                      ),
+                                    ),
                                   ),
                                 ),
                             ],
                           ),
                         ),
                         const SizedBox(height: 16),
-                        Text('Bisa membantu dengan',
-                            style: p.t(15, w: FontWeight.w800)),
+                        Text(
+                          'Bisa membantu dengan',
+                          style: p.t(15, w: FontWeight.w800),
+                        ),
                         const SizedBox(height: 8),
                         Wrap(
                           spacing: 8,
                           runSpacing: 8,
                           children: [
                             for (final b
-                            in (d.bantu.isEmpty ? [d.spesialis] : d.bantu))
+                                in (d.bantu.isEmpty ? [d.spesialis] : d.bantu))
                               Container(
                                 padding: const EdgeInsets.symmetric(
-                                    horizontal: 12, vertical: 7),
+                                  horizontal: 12,
+                                  vertical: 7,
+                                ),
                                 decoration: BoxDecoration(
                                   color: p.surface,
                                   borderRadius: BorderRadius.circular(16),
                                   border: Border.all(
-                                      color: p.muted.withValues(alpha: 0.2)),
+                                    color: p.muted.withValues(alpha: 0.2),
+                                  ),
                                 ),
-                                child: Text(b,
-                                    style: p.t(11, w: FontWeight.w600)),
+                                child: Text(
+                                  b,
+                                  style: p.t(11, w: FontWeight.w600),
+                                ),
                               ),
                           ],
                         ),
                         const SizedBox(height: 16),
-                        Text('Jadwal praktik',
-                            style: p.t(15, w: FontWeight.w800)),
+                        Text(
+                          'Jadwal praktik',
+                          style: p.t(15, w: FontWeight.w800),
+                        ),
                         const SizedBox(height: 8),
                         Row(
                           children: [
                             for (var i = 0; i < 7; i++)
                               Expanded(
                                 child: Center(
-                                  child: Builder(builder: (context) {
-                                    final aktif =
-                                        d.hari.isEmpty || d.hari.contains(i + 1);
-                                    return Container(
-                                      width: 40,
-                                      height: 40,
-                                      alignment: Alignment.center,
-                                      decoration: BoxDecoration(
-                                        gradient: aktif
-                                            ? const LinearGradient(
-                                            colors: Pal.gradient)
-                                            : null,
-                                        color: aktif ? null : p.surface,
-                                        shape: BoxShape.circle,
-                                      ),
-                                      child: Text(_hariPendek[i],
-                                          style: p.t(10,
-                                              w: FontWeight.w700,
-                                              color: aktif
-                                                  ? Colors.white
-                                                  : p.muted)),
-                                    );
-                                  }),
+                                  child: Builder(
+                                    builder: (context) {
+                                      final aktif =
+                                          d.hari.isEmpty ||
+                                          d.hari.contains(i + 1);
+                                      return Container(
+                                        width: 40,
+                                        height: 40,
+                                        alignment: Alignment.center,
+                                        decoration: BoxDecoration(
+                                          gradient: aktif
+                                              ? const LinearGradient(
+                                                  colors: Pal.gradient,
+                                                )
+                                              : null,
+                                          color: aktif ? null : p.surface,
+                                          shape: BoxShape.circle,
+                                        ),
+                                        child: Text(
+                                          _hariPendek[i],
+                                          style: p.t(
+                                            10,
+                                            w: FontWeight.w700,
+                                            color: aktif
+                                                ? Colors.white
+                                                : p.muted,
+                                          ),
+                                        ),
+                                      );
+                                    },
+                                  ),
                                 ),
                               ),
                           ],
                         ),
                         if (d.ulasan.isNotEmpty) ...[
                           const SizedBox(height: 16),
-                          Text('Ulasan pasien',
-                              style: p.t(15, w: FontWeight.w800)),
+                          Text(
+                            'Ulasan pasien',
+                            style: p.t(15, w: FontWeight.w800),
+                          ),
                           const SizedBox(height: 8),
                           for (final u in d.ulasan.take(5)) _ulasan(p, u),
                         ],
@@ -730,8 +941,10 @@ class _DokterDetailPageState extends State<DokterDetailPage> {
       decoration: p.card(r: 24),
       child: Column(
         children: [
-          Text(nilai,
-              style: p.t(16, w: FontWeight.w800, color: p.accent)),
+          Text(
+            nilai,
+            style: p.t(16, w: FontWeight.w800, color: p.accent),
+          ),
           const SizedBox(height: 2),
           Text(label, style: p.t(11, color: p.muted)),
         ],
@@ -756,19 +969,27 @@ class _DokterDetailPageState extends State<DokterDetailPage> {
                 width: 32,
                 height: 32,
                 alignment: Alignment.center,
-                decoration: BoxDecoration(color: p.soft, shape: BoxShape.circle),
-                child: Text(nama[0].toUpperCase(),
-                    style: p.t(13, w: FontWeight.w800, color: p.accent)),
+                decoration: BoxDecoration(
+                  color: p.soft,
+                  shape: BoxShape.circle,
+                ),
+                child: Text(
+                  nama[0].toUpperCase(),
+                  style: p.t(13, w: FontWeight.w800, color: p.accent),
+                ),
               ),
               const SizedBox(width: 10),
               Expanded(
-                  child: Text(nama, style: p.t(13, w: FontWeight.w700))),
+                child: Text(nama, style: p.t(13, w: FontWeight.w700)),
+              ),
               for (var i = 0; i < 5; i++)
-                Icon(Icons.star_rounded,
-                    size: 14,
-                    color: i < rating
-                        ? const Color(0xFFF59E0B)
-                        : p.muted.withValues(alpha: 0.3)),
+                Icon(
+                  Icons.star_rounded,
+                  size: 14,
+                  color: i < rating
+                      ? const Color(0xFFF59E0B)
+                      : p.muted.withValues(alpha: 0.3),
+                ),
             ],
           ),
           if (teks.isNotEmpty) ...[
@@ -799,8 +1020,10 @@ class _PilihJadwalPageState extends State<PilihJadwalPage> {
     return List.generate(14, (i) => DateTime(n.year, n.month, n.day + i));
   }();
 
-  late DateTime _date = _days.firstWhere(widget.dokter.praktikPada,
-      orElse: () => _days.first);
+  late DateTime _date = _days.firstWhere(
+    widget.dokter.praktikPada,
+    orElse: () => _days.first,
+  );
 
   String? _jam;
   int _jenis = 0; // 0 chat, 1 video
@@ -813,13 +1036,15 @@ class _PilihJadwalPageState extends State<PilihJadwalPage> {
 
   void _lanjut() {
     if (_jam == null) return;
-    Get.to(() => KonfirmasiPage(
-      dokter: widget.dokter,
-      tanggal: _date,
-      jam: _jam!,
-      jenis: _jenis == 0 ? 'Chat' : 'Video Call',
-      keluhan: _keluhan.text.trim(),
-    ));
+    Get.to(
+      () => KonfirmasiPage(
+        dokter: widget.dokter,
+        tanggal: _date,
+        jam: _jam!,
+        jenis: _jenis == 0 ? 'Chat' : 'Video Call',
+        keluhan: _keluhan.text.trim(),
+      ),
+    );
   }
 
   @override
@@ -841,11 +1066,11 @@ class _PilihJadwalPageState extends State<PilihJadwalPage> {
                   child: Row(
                     children: [
                       SkRoundButton(
-                          icon: Icons.arrow_back_rounded,
-                          onTap: () => Get.back()),
+                        icon: Icons.arrow_back_rounded,
+                        onTap: () => Get.back(),
+                      ),
                       const SizedBox(width: 12),
-                      Text('Pilih Jadwal',
-                          style: p.t(20, w: FontWeight.w800)),
+                      Text('Pilih Jadwal', style: p.t(20, w: FontWeight.w800)),
                     ],
                   ),
                 ),
@@ -866,10 +1091,14 @@ class _PilihJadwalPageState extends State<PilihJadwalPage> {
                                 child: Column(
                                   crossAxisAlignment: CrossAxisAlignment.start,
                                   children: [
-                                    Text(d.nama,
-                                        style: p.t(14, w: FontWeight.w800)),
-                                    Text(d.spesialis,
-                                        style: p.t(11, color: p.muted)),
+                                    Text(
+                                      d.nama,
+                                      style: p.t(14, w: FontWeight.w800),
+                                    ),
+                                    Text(
+                                      d.spesialis,
+                                      style: p.t(11, color: p.muted),
+                                    ),
                                   ],
                                 ),
                               ),
@@ -877,26 +1106,33 @@ class _PilihJadwalPageState extends State<PilihJadwalPage> {
                           ),
                         ),
                         const SizedBox(height: 18),
-                        Text('${_bulan[_date.month - 1]} ${_date.year}',
-                            style: p.t(12, w: FontWeight.w600, color: p.muted)),
+                        Text(
+                          '${_bulan[_date.month - 1]} ${_date.year}',
+                          style: p.t(12, w: FontWeight.w600, color: p.muted),
+                        ),
                         const SizedBox(height: 8),
                         if (!adaHari)
-                          _info(p, Icons.event_busy_outlined,
-                              'Belum ada hari praktik dalam 14 hari ke depan.')
+                          _info(
+                            p,
+                            Icons.event_busy_outlined,
+                            'Belum ada hari praktik dalam 14 hari ke depan.',
+                          )
                         else
                           SizedBox(
                             height: 78,
                             child: ListView.separated(
                               scrollDirection: Axis.horizontal,
                               itemCount: _days.length,
-                              separatorBuilder: (_, __) =>
-                              const SizedBox(width: 8),
+                              separatorBuilder: (_, _) =>
+                                  const SizedBox(width: 8),
                               itemBuilder: (_, i) => _dateItem(p, _days[i]),
                             ),
                           ),
                         const SizedBox(height: 18),
-                        Text('Pilih Jam Tersedia',
-                            style: p.t(12, w: FontWeight.w600, color: p.muted)),
+                        Text(
+                          'Pilih Jam Tersedia',
+                          style: p.t(12, w: FontWeight.w600, color: p.muted),
+                        ),
                         const SizedBox(height: 8),
                         GridView.count(
                           crossAxisCount: 3,
@@ -905,29 +1141,39 @@ class _PilihJadwalPageState extends State<PilihJadwalPage> {
                           childAspectRatio: 2.3,
                           mainAxisSpacing: 10,
                           crossAxisSpacing: 10,
-                          children: [
-                            for (final j in d.slot) _slotItem(p, j),
-                          ],
+                          children: [for (final j in d.slot) _slotItem(p, j)],
                         ),
                         const SizedBox(height: 18),
-                        Text('Jenis konsultasi',
-                            style: p.t(12, w: FontWeight.w600, color: p.muted)),
+                        Text(
+                          'Jenis konsultasi',
+                          style: p.t(12, w: FontWeight.w600, color: p.muted),
+                        ),
                         const SizedBox(height: 8),
                         Container(
                           padding: const EdgeInsets.all(4),
                           decoration: p.card(r: 24),
                           child: Row(
                             children: [
-                              _jenisItem(p, 0, Icons.chat_bubble_outline_rounded,
-                                  'Chat'),
                               _jenisItem(
-                                  p, 1, Icons.videocam_outlined, 'Video Call'),
+                                p,
+                                0,
+                                Icons.chat_bubble_outline_rounded,
+                                'Chat',
+                              ),
+                              _jenisItem(
+                                p,
+                                1,
+                                Icons.videocam_outlined,
+                                'Video Call',
+                              ),
                             ],
                           ),
                         ),
                         const SizedBox(height: 18),
-                        Text('Keluhan atau catatan',
-                            style: p.t(12, w: FontWeight.w600, color: p.muted)),
+                        Text(
+                          'Keluhan atau catatan',
+                          style: p.t(12, w: FontWeight.w600, color: p.muted),
+                        ),
                         const SizedBox(height: 8),
                         Container(
                           padding: const EdgeInsets.symmetric(horizontal: 14),
@@ -939,8 +1185,7 @@ class _PilihJadwalPageState extends State<PilihJadwalPage> {
                             style: p.t(13),
                             decoration: InputDecoration(
                               border: InputBorder.none,
-                              hintText:
-                              'Ceritakan keluhan atau topik yang ingin dikonsultasikan...',
+                              hintText: 'Ceritakan keluhan atau topik yang ingin dikonsultasikan...',
                               hintStyle: p.t(13, color: p.muted),
                               counterStyle: p.t(10, color: p.muted),
                             ),
@@ -971,35 +1216,45 @@ class _PilihJadwalPageState extends State<PilihJadwalPage> {
     return GestureDetector(
       onTap: aktif
           ? () => setState(() {
-        _date = day;
-        if (_jam != null && !_slotMasihAda(day, _jam!)) _jam = null;
-      })
+              _date = day;
+              if (_jam != null && !_slotMasihAda(day, _jam!)) _jam = null;
+            })
           : null,
       child: AnimatedContainer(
         duration: const Duration(milliseconds: 150),
         width: 56,
         decoration: BoxDecoration(
           gradient: sel ? const LinearGradient(colors: Pal.gradient) : null,
-          color: sel ? null : (aktif ? p.surface : p.surface.withValues(alpha: 0.4)),
+          color: sel
+              ? null
+              : (aktif ? p.surface : p.surface.withValues(alpha: 0.4)),
           borderRadius: BorderRadius.circular(28),
           border: Border.all(color: p.border),
         ),
         child: Column(
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
-            Text(_hariPendek[day.weekday - 1],
-                style: p.t(11,
-                    w: FontWeight.w600,
-                    color: sel
-                        ? Colors.white70
-                        : (aktif ? p.muted : p.muted.withValues(alpha: 0.5)))),
+            Text(
+              _hariPendek[day.weekday - 1],
+              style: p.t(
+                11,
+                w: FontWeight.w600,
+                color: sel
+                    ? Colors.white70
+                    : (aktif ? p.muted : p.muted.withValues(alpha: 0.5)),
+              ),
+            ),
             const SizedBox(height: 4),
-            Text('${day.day}',
-                style: p.t(18,
-                    w: FontWeight.w800,
-                    color: sel
-                        ? Colors.white
-                        : (aktif ? p.text : p.muted.withValues(alpha: 0.5)))),
+            Text(
+              '${day.day}',
+              style: p.t(
+                18,
+                w: FontWeight.w800,
+                color: sel
+                    ? Colors.white
+                    : (aktif ? p.text : p.muted.withValues(alpha: 0.5)),
+              ),
+            ),
           ],
         ),
       ),
@@ -1016,17 +1271,24 @@ class _PilihJadwalPageState extends State<PilihJadwalPage> {
         alignment: Alignment.center,
         decoration: BoxDecoration(
           gradient: sel ? const LinearGradient(colors: Pal.gradient) : null,
-          color: sel ? null : (ada ? p.surface : p.surface.withValues(alpha: 0.4)),
+          color: sel
+              ? null
+              : (ada ? p.surface : p.surface.withValues(alpha: 0.4)),
           borderRadius: BorderRadius.circular(22),
           border: Border.all(
-              color: ada ? p.border : p.muted.withValues(alpha: 0.25)),
+            color: ada ? p.border : p.muted.withValues(alpha: 0.25),
+          ),
         ),
-        child: Text(j,
-            style: p.t(13,
-                w: FontWeight.w800,
-                color: sel
-                    ? Colors.white
-                    : (ada ? p.text : p.muted.withValues(alpha: 0.5)))),
+        child: Text(
+          j,
+          style: p.t(
+            13,
+            w: FontWeight.w800,
+            color: sel
+                ? Colors.white
+                : (ada ? p.text : p.muted.withValues(alpha: 0.5)),
+          ),
+        ),
       ),
     );
   }
@@ -1048,10 +1310,14 @@ class _PilihJadwalPageState extends State<PilihJadwalPage> {
             children: [
               Icon(icon, size: 16, color: sel ? Colors.white : p.muted),
               const SizedBox(width: 6),
-              Text(label,
-                  style: p.t(12,
-                      w: FontWeight.w700,
-                      color: sel ? Colors.white : p.muted)),
+              Text(
+                label,
+                style: p.t(
+                  12,
+                  w: FontWeight.w700,
+                  color: sel ? Colors.white : p.muted,
+                ),
+              ),
             ],
           ),
         ),
@@ -1101,23 +1367,32 @@ class _KonfirmasiPageState extends State<KonfirmasiPage> {
       final t = widget.tanggal;
       final parts = widget.jam.split(':');
       final waktu = DateTime(
-          t.year, t.month, t.day, int.parse(parts[0]), int.parse(parts[1]));
+        t.year,
+        t.month,
+        t.day,
+        int.parse(parts[0]),
+        int.parse(parts[1]),
+      );
       final id = '${dk.id}_${_key(t)}_${parts[0]}${parts[1]}';
 
-      await db.collection('konsultasi').doc(id).set({
-        'pasienId': user.uid,
-        'pasienNama': nama,
-        'dokterId': dk.id,
-        'dokterNama': dk.nama,
-        'spesialis': dk.spesialis,
-        'tanggal': Timestamp.fromDate(DateTime(t.year, t.month, t.day)),
-        'jam': widget.jam,
-        'jadwal': Timestamp.fromDate(waktu),
-        'jenis': widget.jenis,
-        'keluhan': widget.keluhan,
-        'status': 'menunggu',
-        'createdAt': FieldValue.serverTimestamp(),
-      }).timeout(const Duration(seconds: 12));
+      await db
+          .collection('konsultasi')
+          .doc(id)
+          .set({
+            'pasienId': user.uid,
+            'pasienNama': nama,
+            'dokterId': dk.id,
+            'dokterNama': dk.nama,
+            'spesialis': dk.spesialis,
+            'tanggal': Timestamp.fromDate(DateTime(t.year, t.month, t.day)),
+            'jam': widget.jam,
+            'jadwal': Timestamp.fromDate(waktu),
+            'jenis': widget.jenis,
+            'keluhan': widget.keluhan,
+            'status': 'menunggu',
+            'createdAt': FieldValue.serverTimestamp(),
+          })
+          .timeout(const Duration(seconds: 12));
 
       if (mounted) setState(() => _sukses = true);
     } on FirebaseException catch (e) {
@@ -1129,8 +1404,11 @@ class _KonfirmasiPageState extends State<KonfirmasiPage> {
         snackPosition: SnackPosition.BOTTOM,
       );
     } catch (_) {
-      Get.snackbar('Booking gagal', 'Periksa koneksi internet lalu coba lagi.',
-          snackPosition: SnackPosition.BOTTOM);
+      Get.snackbar(
+        'Booking gagal',
+        'Periksa koneksi internet lalu coba lagi.',
+        snackPosition: SnackPosition.BOTTOM,
+      );
     } finally {
       if (mounted) setState(() => _saving = false);
     }
@@ -1157,9 +1435,8 @@ class _KonfirmasiPageState extends State<KonfirmasiPage> {
                     children: [
                       SkRoundButton(
                         icon: Icons.arrow_back_rounded,
-                        onTap: () => _sukses
-                            ? Get.until((r) => r.isFirst)
-                            : Get.back(),
+                        onTap: () =>
+                            _sukses ? Get.until((r) => r.isFirst) : Get.back(),
                       ),
                       // Indikator langkah: Konfirmasi → Berhasil
                       Container(
@@ -1190,26 +1467,37 @@ class _KonfirmasiPageState extends State<KonfirmasiPage> {
                             decoration: const BoxDecoration(
                               shape: BoxShape.circle,
                               gradient: LinearGradient(
-                                  colors: [Pal.ok, Color(0xFF22C55E)]),
+                                colors: [Pal.ok, Color(0xFF22C55E)],
+                              ),
                             ),
-                            child: const Icon(Icons.check_rounded,
-                                size: 48, color: Colors.white),
+                            child: const Icon(
+                              Icons.check_rounded,
+                              size: 48,
+                              color: Colors.white,
+                            ),
                           ),
                           const SizedBox(height: 16),
-                          Text('Jadwal Berhasil Dipesan',
-                              textAlign: TextAlign.center,
-                              style: p.t(24, w: FontWeight.w800, ls: -0.4)),
-                          const SizedBox(height: 4),
-                          Text('Menunggu konfirmasi dari ${d.nama}.',
-                              textAlign: TextAlign.center,
-                              style: p.t(12, color: p.muted)),
-                        ] else ...[
-                          Text('Konfirmasi Jadwal',
-                              style: p.t(28, w: FontWeight.w800, ls: -0.5)),
+                          Text(
+                            'Jadwal Berhasil Dipesan',
+                            textAlign: TextAlign.center,
+                            style: p.t(24, w: FontWeight.w800, ls: -0.4),
+                          ),
                           const SizedBox(height: 4),
                           Text(
-                              'Periksa kembali detail konsultasimu sebelum melanjutkan.',
-                              style: p.t(12, color: p.muted)),
+                            'Menunggu konfirmasi dari ${d.nama}.',
+                            textAlign: TextAlign.center,
+                            style: p.t(12, color: p.muted),
+                          ),
+                        ] else ...[
+                          Text(
+                            'Konfirmasi Jadwal',
+                            style: p.t(28, w: FontWeight.w800, ls: -0.5),
+                          ),
+                          const SizedBox(height: 4),
+                          Text(
+                            'Periksa kembali detail konsultasimu sebelum melanjutkan.',
+                            style: p.t(12, color: p.muted),
+                          ),
                         ],
                         const SizedBox(height: 18),
                         Container(
@@ -1222,40 +1510,50 @@ class _KonfirmasiPageState extends State<KonfirmasiPage> {
                               Row(
                                 children: [
                                   SkAvatar(
-                                      foto: d.foto, nama: d.nama, size: 48),
+                                    foto: d.foto,
+                                    nama: d.nama,
+                                    size: 48,
+                                  ),
                                   const SizedBox(width: 12),
                                   Expanded(
                                     child: Column(
                                       crossAxisAlignment:
-                                      CrossAxisAlignment.start,
+                                          CrossAxisAlignment.start,
                                       children: [
-                                        Text(d.nama,
-                                            style:
-                                            p.t(14, w: FontWeight.w800)),
-                                        Text(d.spesialis,
-                                            style: p.t(11, color: p.muted)),
+                                        Text(
+                                          d.nama,
+                                          style: p.t(14, w: FontWeight.w800),
+                                        ),
+                                        Text(
+                                          d.spesialis,
+                                          style: p.t(11, color: p.muted),
+                                        ),
                                       ],
                                     ),
                                   ),
                                 ],
                               ),
                               Divider(
-                                  height: 26,
-                                  color: p.muted.withValues(alpha: 0.15)),
+                                height: 26,
+                                color: p.muted.withValues(alpha: 0.15),
+                              ),
                               _row(p, 'Tanggal', _tglPanjang(widget.tanggal)),
                               const SizedBox(height: 12),
-                              _row(p, 'Jam', '${widget.jam} WIB',
-                                  mono: true),
+                              _row(p, 'Jam', '${widget.jam} WIB', mono: true),
                               const SizedBox(height: 12),
                               Row(
                                 mainAxisAlignment:
-                                MainAxisAlignment.spaceBetween,
+                                    MainAxisAlignment.spaceBetween,
                                 children: [
-                                  Text('Jenis konsultasi',
-                                      style: p.t(12, color: p.muted)),
+                                  Text(
+                                    'Jenis konsultasi',
+                                    style: p.t(12, color: p.muted),
+                                  ),
                                   Container(
                                     padding: const EdgeInsets.symmetric(
-                                        horizontal: 10, vertical: 5),
+                                      horizontal: 10,
+                                      vertical: 5,
+                                    ),
                                     decoration: BoxDecoration(
                                       color: p.soft,
                                       borderRadius: BorderRadius.circular(12),
@@ -1264,27 +1562,35 @@ class _KonfirmasiPageState extends State<KonfirmasiPage> {
                                       mainAxisSize: MainAxisSize.min,
                                       children: [
                                         Icon(
-                                            video
-                                                ? Icons.videocam_outlined
-                                                : Icons
-                                                .chat_bubble_outline_rounded,
-                                            size: 13,
-                                            color: p.accent),
+                                          video
+                                              ? Icons.videocam_outlined
+                                              : Icons
+                                                    .chat_bubble_outline_rounded,
+                                          size: 13,
+                                          color: p.accent,
+                                        ),
                                         const SizedBox(width: 5),
-                                        Text(widget.jenis,
-                                            style: p.t(11,
-                                                w: FontWeight.w700,
-                                                color: p.accent)),
+                                        Text(
+                                          widget.jenis,
+                                          style: p.t(
+                                            11,
+                                            w: FontWeight.w700,
+                                            color: p.accent,
+                                          ),
+                                        ),
                                       ],
                                     ),
                                   ),
                                 ],
                               ),
                               Divider(
-                                  height: 26,
-                                  color: p.muted.withValues(alpha: 0.15)),
-                              Text('Keluhan atau catatan',
-                                  style: p.t(11, color: p.muted)),
+                                height: 26,
+                                color: p.muted.withValues(alpha: 0.15),
+                              ),
+                              Text(
+                                'Keluhan atau catatan',
+                                style: p.t(11, color: p.muted),
+                              ),
                               const SizedBox(height: 4),
                               Text(
                                 widget.keluhan.isEmpty
@@ -1303,28 +1609,33 @@ class _KonfirmasiPageState extends State<KonfirmasiPage> {
                   padding: EdgeInsets.fromLTRB(20, 4, 20, 16 + _bot(context)),
                   child: _sukses
                       ? Column(
-                    children: [
-                      SkPrimaryButton(
-                        label: 'Lihat Jadwal Saya',
-                        onTap: () {
-                          Get.until((r) => r.isFirst);
-                          Get.to(() => const JadwalSayaPage());
-                        },
-                      ),
-                      const SizedBox(height: 8),
-                      TextButton(
-                        onPressed: () => Get.until((r) => r.isFirst),
-                        child: Text('Kembali ke Beranda',
-                            style: p.t(13,
-                                w: FontWeight.w700, color: p.accent)),
-                      ),
-                    ],
-                  )
+                          children: [
+                            SkPrimaryButton(
+                              label: 'Lihat Jadwal Saya',
+                              onTap: () {
+                                Get.until((r) => r.isFirst);
+                                Get.to(() => const JadwalSayaPage());
+                              },
+                            ),
+                            const SizedBox(height: 8),
+                            TextButton(
+                              onPressed: () => Get.until((r) => r.isFirst),
+                              child: Text(
+                                'Kembali ke Beranda',
+                                style: p.t(
+                                  13,
+                                  w: FontWeight.w700,
+                                  color: p.accent,
+                                ),
+                              ),
+                            ),
+                          ],
+                        )
                       : SkPrimaryButton(
-                    label: 'Konfirmasi Jadwal',
-                    loading: _saving,
-                    onTap: _simpan,
-                  ),
+                          label: 'Konfirmasi Jadwal',
+                          loading: _saving,
+                          onTap: _simpan,
+                        ),
                 ),
               ],
             ),
@@ -1341,9 +1652,14 @@ class _KonfirmasiPageState extends State<KonfirmasiPage> {
         gradient: aktif ? const LinearGradient(colors: Pal.gradient) : null,
         borderRadius: BorderRadius.circular(16),
       ),
-      child: Text(label,
-          style: p.t(11,
-              w: FontWeight.w700, color: aktif ? Colors.white : p.muted)),
+      child: Text(
+        label,
+        style: p.t(
+          11,
+          w: FontWeight.w700,
+          color: aktif ? Colors.white : p.muted,
+        ),
+      ),
     );
   }
 
@@ -1352,9 +1668,10 @@ class _KonfirmasiPageState extends State<KonfirmasiPage> {
       mainAxisAlignment: MainAxisAlignment.spaceBetween,
       children: [
         Text(k, style: p.t(12, color: p.muted)),
-        Text(v,
-            style: p.t(13,
-                w: FontWeight.w800, color: mono ? p.accent : p.text)),
+        Text(
+          v,
+          style: p.t(13, w: FontWeight.w800, color: mono ? p.accent : p.text),
+        ),
       ],
     );
   }
@@ -1379,25 +1696,32 @@ class JadwalSayaPage extends StatelessWidget {
   }
 
   Future<void> _batal(
-      BuildContext context, QueryDocumentSnapshot<Map<String, dynamic>> d) async {
+    BuildContext context,
+    QueryDocumentSnapshot<Map<String, dynamic>> d,
+  ) async {
     final p = Pal.of(context);
     final ya = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
         backgroundColor: p.solid,
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
-        title: Text('Batalkan konsultasi?',
-            style: p.t(16, w: FontWeight.w800)),
-        content: Text('Jadwal ini akan dibatalkan.',
-            style: p.t(13, color: p.muted)),
+        title: Text('Batalkan konsultasi?', style: p.t(16, w: FontWeight.w800)),
+        content: Text(
+          'Jadwal ini akan dibatalkan.',
+          style: p.t(13, color: p.muted),
+        ),
         actions: [
           TextButton(
-              onPressed: () => Navigator.pop(ctx, false),
-              child: Text('Tidak', style: p.t(13, w: FontWeight.w700))),
+            onPressed: () => Navigator.pop(ctx, false),
+            child: Text('Tidak', style: p.t(13, w: FontWeight.w700)),
+          ),
           TextButton(
-              onPressed: () => Navigator.pop(ctx, true),
-              child: Text('Ya, batalkan',
-                  style: p.t(13, w: FontWeight.w800, color: Pal.danger))),
+            onPressed: () => Navigator.pop(ctx, true),
+            child: Text(
+              'Ya, batalkan',
+              style: p.t(13, w: FontWeight.w800, color: Pal.danger),
+            ),
+          ),
         ],
       ),
     );
@@ -1405,8 +1729,11 @@ class JadwalSayaPage extends StatelessWidget {
     try {
       await d.reference.update({'status': 'dibatalkan'});
     } catch (_) {
-      Get.snackbar('Gagal', 'Jadwal tidak bisa dibatalkan.',
-          snackPosition: SnackPosition.BOTTOM);
+      Get.snackbar(
+        'Gagal',
+        'Jadwal tidak bisa dibatalkan.',
+        snackPosition: SnackPosition.BOTTOM,
+      );
     }
   }
 
@@ -1428,63 +1755,79 @@ class JadwalSayaPage extends StatelessWidget {
                   child: Row(
                     children: [
                       SkRoundButton(
-                          icon: Icons.arrow_back_rounded,
-                          onTap: () => Get.back()),
+                        icon: Icons.arrow_back_rounded,
+                        onTap: () => Get.back(),
+                      ),
                       const SizedBox(width: 12),
-                      Text('Jadwal Konsultasi',
-                          style: p.t(20, w: FontWeight.w800)),
+                      Text(
+                        'Jadwal Konsultasi',
+                        style: p.t(20, w: FontWeight.w800),
+                      ),
                     ],
                   ),
                 ),
                 Expanded(
                   child: uid == null
                       ? Center(
-                      child: Text('Sesi berakhir. Silakan masuk kembali.',
-                          style: p.t(13, color: p.muted)))
+                          child: Text(
+                            'Sesi berakhir. Silakan masuk kembali.',
+                            style: p.t(13, color: p.muted),
+                          ),
+                        )
                       : StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
-                    stream: FirebaseFirestore.instance
-                        .collection('konsultasi')
-                        .where('pasienId', isEqualTo: uid)
-                        .snapshots(),
-                    builder: (context, snap) {
-                      if (snap.hasError) {
-                        return Padding(
-                          padding: const EdgeInsets.all(20),
-                          child: _info(p, Icons.error_outline,
-                              'Gagal memuat jadwal.\n${snap.error}'),
-                        );
-                      }
-                      if (!snap.hasData) {
-                        return const Center(
-                            child: CircularProgressIndicator());
-                      }
-                      final docs = snap.data!.docs.toList()
-                        ..sort((a, b) {
-                          final ta = a.data()['jadwal'];
-                          final tb = b.data()['jadwal'];
-                          if (ta is Timestamp && tb is Timestamp) {
-                            return tb.compareTo(ta);
-                          }
-                          return 0;
-                        });
-                      if (docs.isEmpty) {
-                        return Padding(
-                          padding: const EdgeInsets.all(20),
-                          child: _info(p, Icons.event_note_outlined,
-                              'Belum ada jadwal konsultasi.\nPilih dokter di tab Dokter untuk mulai.'),
-                        );
-                      }
-                      return ListView.separated(
-                        padding: EdgeInsets.fromLTRB(
-                            20, 16, 20, 20 + _bot(context)),
-                        itemCount: docs.length,
-                        separatorBuilder: (_, __) =>
-                        const SizedBox(height: 12),
-                        itemBuilder: (_, i) =>
-                            _item(context, p, docs[i]),
-                      );
-                    },
-                  ),
+                          stream: FirebaseFirestore.instance
+                              .collection('konsultasi')
+                              .where('pasienId', isEqualTo: uid)
+                              .snapshots(),
+                          builder: (context, snap) {
+                            if (snap.hasError) {
+                              return Padding(
+                                padding: const EdgeInsets.all(20),
+                                child: _info(
+                                  p,
+                                  Icons.error_outline,
+                                  'Gagal memuat jadwal.\n${snap.error}',
+                                ),
+                              );
+                            }
+                            if (!snap.hasData) {
+                              return const Center(
+                                child: CircularProgressIndicator(),
+                              );
+                            }
+                            final docs = snap.data!.docs.toList()
+                              ..sort((a, b) {
+                                final ta = a.data()['jadwal'];
+                                final tb = b.data()['jadwal'];
+                                if (ta is Timestamp && tb is Timestamp) {
+                                  return tb.compareTo(ta);
+                                }
+                                return 0;
+                              });
+                            if (docs.isEmpty) {
+                              return Padding(
+                                padding: const EdgeInsets.all(20),
+                                child: _info(
+                                  p,
+                                  Icons.event_note_outlined,
+                                  'Belum ada jadwal konsultasi.\nPilih dokter di tab Dokter untuk mulai.',
+                                ),
+                              );
+                            }
+                            return ListView.separated(
+                              padding: EdgeInsets.fromLTRB(
+                                20,
+                                16,
+                                20,
+                                20 + _bot(context),
+                              ),
+                              itemCount: docs.length,
+                              separatorBuilder: (_, _) =>
+                                  const SizedBox(height: 12),
+                              itemBuilder: (_, i) => _item(context, p, docs[i]),
+                            );
+                          },
+                        ),
                 ),
               ],
             ),
@@ -1494,8 +1837,11 @@ class JadwalSayaPage extends StatelessWidget {
     );
   }
 
-  Widget _item(BuildContext context, Pal p,
-      QueryDocumentSnapshot<Map<String, dynamic>> doc) {
+  Widget _item(
+    BuildContext context,
+    Pal p,
+    QueryDocumentSnapshot<Map<String, dynamic>> doc,
+  ) {
     final m = doc.data();
     final status = (m['status'] ?? 'menunggu').toString();
     final warna = _warna(p, status);
@@ -1514,31 +1860,39 @@ class JadwalSayaPage extends StatelessWidget {
           Row(
             children: [
               SkAvatar(
-                  foto: '',
-                  nama: (m['dokterNama'] ?? '?').toString(),
-                  size: 44),
+                foto: '',
+                nama: (m['dokterNama'] ?? '?').toString(),
+                size: 44,
+              ),
               const SizedBox(width: 12),
               Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text((m['dokterNama'] ?? '-').toString(),
-                        style: p.t(14, w: FontWeight.w800)),
-                    Text((m['spesialis'] ?? '').toString(),
-                        style: p.t(11, color: p.muted)),
+                    Text(
+                      (m['dokterNama'] ?? '-').toString(),
+                      style: p.t(14, w: FontWeight.w800),
+                    ),
+                    Text(
+                      (m['spesialis'] ?? '').toString(),
+                      style: p.t(11, color: p.muted),
+                    ),
                   ],
                 ),
               ),
               Container(
-                padding:
-                const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 10,
+                  vertical: 5,
+                ),
                 decoration: BoxDecoration(
                   color: warna.withValues(alpha: 0.14),
                   borderRadius: BorderRadius.circular(12),
                 ),
                 child: Text(
-                    status[0].toUpperCase() + status.substring(1),
-                    style: p.t(11, w: FontWeight.w800, color: warna)),
+                  status[0].toUpperCase() + status.substring(1),
+                  style: p.t(11, w: FontWeight.w800, color: warna),
+                ),
               ),
             ],
           ),
@@ -1548,25 +1902,33 @@ class JadwalSayaPage extends StatelessWidget {
               Icon(Icons.event_rounded, size: 15, color: p.accent),
               const SizedBox(width: 6),
               Expanded(
-                  child: Text('$tgl • ${m['jam'] ?? '-'} WIB',
-                      style: p.t(12, w: FontWeight.w700))),
+                child: Text(
+                  '$tgl • ${m['jam'] ?? '-'} WIB',
+                  style: p.t(12, w: FontWeight.w700),
+                ),
+              ),
               Icon(
-                  video
-                      ? Icons.videocam_outlined
-                      : Icons.chat_bubble_outline_rounded,
-                  size: 15,
-                  color: p.muted),
+                video
+                    ? Icons.videocam_outlined
+                    : Icons.chat_bubble_outline_rounded,
+                size: 15,
+                color: p.muted,
+              ),
               const SizedBox(width: 4),
-              Text((m['jenis'] ?? '-').toString(),
-                  style: p.t(11, color: p.muted)),
+              Text(
+                (m['jenis'] ?? '-').toString(),
+                style: p.t(11, color: p.muted),
+              ),
             ],
           ),
           if ((m['keluhan'] ?? '').toString().isNotEmpty) ...[
             const SizedBox(height: 8),
-            Text((m['keluhan']).toString(),
-                maxLines: 2,
-                overflow: TextOverflow.ellipsis,
-                style: p.t(12, color: p.muted, h: 1.4)),
+            Text(
+              (m['keluhan']).toString(),
+              maxLines: 2,
+              overflow: TextOverflow.ellipsis,
+              style: p.t(12, color: p.muted, h: 1.4),
+            ),
           ],
           if (bisaBatal) ...[
             const SizedBox(height: 12),
@@ -1575,14 +1937,20 @@ class JadwalSayaPage extends StatelessWidget {
               child: GestureDetector(
                 onTap: () => _batal(context, doc),
                 child: Container(
-                  padding:
-                  const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 16,
+                    vertical: 8,
+                  ),
                   decoration: BoxDecoration(
                     borderRadius: BorderRadius.circular(18),
-                    border: Border.all(color: Pal.danger.withValues(alpha: 0.6)),
+                    border: Border.all(
+                      color: Pal.danger.withValues(alpha: 0.6),
+                    ),
                   ),
-                  child: Text('Batalkan',
-                      style: p.t(12, w: FontWeight.w700, color: Pal.danger)),
+                  child: Text(
+                    'Batalkan',
+                    style: p.t(12, w: FontWeight.w700, color: Pal.danger),
+                  ),
                 ),
               ),
             ),

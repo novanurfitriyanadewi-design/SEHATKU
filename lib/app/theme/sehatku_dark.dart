@@ -1,3 +1,5 @@
+import 'dart:convert';
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:google_fonts/google_fonts.dart';
@@ -34,12 +36,12 @@ class Pal {
   List<BoxShadow> get shadow => dark
       ? const []
       : const [
-    BoxShadow(
-      color: Color(0x141A2233),
-      blurRadius: 24,
-      offset: Offset(0, 10),
-    ),
-  ];
+          BoxShadow(
+            color: Color(0x141A2233),
+            blurRadius: 24,
+            offset: Offset(0, 10),
+          ),
+        ];
 
   BoxDecoration card({double r = 24}) => BoxDecoration(
     color: surface,
@@ -48,18 +50,19 @@ class Pal {
     boxShadow: shadow,
   );
 
-  TextStyle t(double size,
-      {FontWeight w = FontWeight.w500,
-        Color? color,
-        double? ls,
-        double? h}) =>
-      GoogleFonts.plusJakartaSans(
-        fontSize: size,
-        fontWeight: w,
-        color: color ?? text,
-        letterSpacing: ls,
-        height: h,
-      );
+  TextStyle t(
+    double size, {
+    FontWeight w = FontWeight.w500,
+    Color? color,
+    double? ls,
+    double? h,
+  }) => GoogleFonts.plusJakartaSans(
+    fontSize: size,
+    fontWeight: w,
+    color: color ?? text,
+    letterSpacing: ls,
+    height: h,
+  );
 }
 
 /// Pengganti SkPage: background gradasi biru lembut / navy gelap + SafeArea atas.
@@ -93,8 +96,12 @@ class SkRoundButton extends StatelessWidget {
   final IconData icon;
   final VoidCallback onTap;
   final Color? color;
-  const SkRoundButton(
-      {super.key, required this.icon, required this.onTap, this.color});
+  const SkRoundButton({
+    super.key,
+    required this.icon,
+    required this.onTap,
+    this.color,
+  });
 
   @override
   Widget build(BuildContext context) {
@@ -146,10 +153,25 @@ class SkAvatar extends StatelessWidget {
           end: Alignment.bottomRight,
         ),
       ),
-      child: Text(huruf,
-          style: p.t(size * 0.4, w: FontWeight.w800, color: Colors.white)),
+      child: Text(
+        huruf,
+        style: p.t(size * 0.4, w: FontWeight.w800, color: Colors.white),
+      ),
     );
     if (foto.isEmpty) return fallback;
+    final bytes = _decodeDataUri(foto);
+    if (bytes != null) {
+      return ClipRRect(
+        borderRadius: BorderRadius.circular(r),
+        child: Image.memory(
+          bytes,
+          width: size,
+          height: size,
+          fit: BoxFit.cover,
+          errorBuilder: (_, _, _) => fallback,
+        ),
+      );
+    }
     return ClipRRect(
       borderRadius: BorderRadius.circular(r),
       child: Image.network(
@@ -157,9 +179,20 @@ class SkAvatar extends StatelessWidget {
         width: size,
         height: size,
         fit: BoxFit.cover,
-        errorBuilder: (_, __, ___) => fallback,
+        errorBuilder: (_, _, _) => fallback,
       ),
     );
+  }
+
+  static Uint8List? _decodeDataUri(String uri) {
+    if (!uri.startsWith('data:image')) return null;
+    final idx = uri.indexOf('base64,');
+    if (idx == -1) return null;
+    try {
+      return base64Decode(uri.substring(idx + 7));
+    } catch (_) {
+      return null;
+    }
   }
 }
 
@@ -195,34 +228,40 @@ class SkPrimaryButton extends StatelessWidget {
           boxShadow: onTap == null
               ? null
               : [
-            BoxShadow(
-              color: Pal.brandA.withValues(alpha: 0.35),
-              blurRadius: 18,
-              offset: const Offset(0, 8),
-            ),
-          ],
+                  BoxShadow(
+                    color: Pal.brandA.withValues(alpha: 0.35),
+                    blurRadius: 18,
+                    offset: const Offset(0, 8),
+                  ),
+                ],
         ),
         child: Center(
           child: loading
               ? const SizedBox(
-            width: 20,
-            height: 20,
-            child: CircularProgressIndicator(
-                strokeWidth: 2.5, color: Colors.white),
-          )
+                  width: 20,
+                  height: 20,
+                  child: CircularProgressIndicator(
+                    strokeWidth: 2.5,
+                    color: Colors.white,
+                  ),
+                )
               : Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              if (icon != null) ...[
-                Icon(icon, size: 18, color: Colors.white),
-                const SizedBox(width: 8),
-              ],
-              Text(label,
-                  style: p.t(14,
-                      w: FontWeight.w800,
-                      color: onTap == null ? p.muted : Colors.white)),
-            ],
-          ),
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    if (icon != null) ...[
+                      Icon(icon, size: 18, color: Colors.white),
+                      const SizedBox(width: 8),
+                    ],
+                    Text(
+                      label,
+                      style: p.t(
+                        14,
+                        w: FontWeight.w800,
+                        color: onTap == null ? p.muted : Colors.white,
+                      ),
+                    ),
+                  ],
+                ),
         ),
       ),
     );
