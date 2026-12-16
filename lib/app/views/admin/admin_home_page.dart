@@ -7,6 +7,7 @@ import '../../controllers/auth_controller.dart';
 import 'admin_dokter_page.dart';
 import 'admin_konsultasi_page.dart';
 import 'admin_pengguna_page.dart';
+import 'package:sehatku/app/widgets/floating_nav_bar.dart';
 
 // ====== Warna ======
 class _C {
