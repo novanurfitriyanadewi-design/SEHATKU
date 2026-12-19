@@ -34,6 +34,8 @@ dependencies:
   geocoding: ^4.0.0             # koordinat <-> alamat
   image_picker: ^1.2.4          # kamera & galeri
   web: ^1.1.2                   # akses webcam browser (getUserMedia) di Web/Edge
+  image: ^4.13.1
+  gal: ^2.2.0
 
 dev_dependencies:
   flutter_test:
