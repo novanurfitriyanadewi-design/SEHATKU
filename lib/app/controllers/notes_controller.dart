@@ -5,24 +5,86 @@ import 'package:http/http.dart' as http;
 
 import '../controllers/auth_controller.dart';
 import '../services/api_service.dart';
+import '../services/database_helper.dart';
 
-/// Controller halaman `/catatan` yang mengambil dan menyimpan data ke REST API
-/// dengan menyertakan JWT pada header `Authorization: Bearer <token>`.
+/// Controller halaman `/catatan` yang mengelola catatan REST API (JWT)
+/// sekaligus catatan lokal SQLite melalui [DatabaseHelper].
 class NotesController extends GetxController {
   final ApiService apiService;
+  final DatabaseHelper databaseHelper;
 
-  NotesController({ApiService? apiService})
-      : apiService = apiService ?? Get.find<AuthController>().apiService;
+  NotesController({
+    ApiService? apiService,
+    DatabaseHelper? databaseHelper,
+  })  : apiService = apiService ?? Get.find<AuthController>().apiService,
+        databaseHelper = databaseHelper ?? DatabaseHelper.instance;
 
   final notes = <NoteItem>[].obs;
+  final daftarCatatan = <Map<String, dynamic>>[].obs;
   final isLoading = false.obs;
+  final isLocalLoading = false.obs;
   final isSubmitting = false.obs;
   final errorMessage = RxnString();
+  final localError = RxnString();
 
   @override
   void onInit() {
     super.onInit();
     fetchNotes();
+    muatCatatan();
+  }
+
+  // ------------------------------------------------------------------
+  // Catatan Lokal (SQLite / DatabaseHelper)
+  // ------------------------------------------------------------------
+
+  Future<void> muatCatatan() async {
+    try {
+      isLocalLoading.value = true;
+      localError.value = null;
+      final rows = await databaseHelper.queryCatatan();
+      daftarCatatan.assignAll(rows);
+    } catch (e) {
+      localError.value = 'Gagal memuat catatan lokal: $e';
+    } finally {
+      isLocalLoading.value = false;
+    }
+  }
+
+  Future<bool> tambahCatatan(String judul, String isi) async {
+    final cleanJudul = judul.trim();
+    final cleanIsi = isi.trim();
+    if (cleanJudul.isEmpty || cleanIsi.isEmpty) {
+      _notify('Input Tidak Lengkap', 'Judul dan isi catatan wajib diisi.');
+      return false;
+    }
+
+    try {
+      isSubmitting.value = true;
+      await databaseHelper.insertCatatan(
+        judul: cleanJudul,
+        isi: cleanIsi,
+        dibuatPada: DateTime.now().toIso8601String(),
+      );
+      await muatCatatan();
+      return true;
+    } catch (e) {
+      _notify('Gagal Menyimpan', 'Tidak dapat menyimpan catatan lokal: $e');
+      return false;
+    } finally {
+      isSubmitting.value = false;
+    }
+  }
+
+  Future<bool> hapusCatatan(int id) async {
+    try {
+      await databaseHelper.deleteCatatan(id);
+      await muatCatatan();
+      return true;
+    } catch (e) {
+      _notify('Gagal Menghapus', 'Tidak dapat menghapus catatan lokal: $e');
+      return false;
+    }
   }
 
   Future<void> fetchNotes() async {

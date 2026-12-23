@@ -29,10 +29,16 @@ class _KonsultasiRoomPageState extends State<KonsultasiRoomPage> {
   static const primary = Color(0xFF1765C0);
   static const bg = Color(0xFFF3F7FC);
 
-  static const _balasanCepat = [
+  static const _balasanCepatDokter = [
     'Berapa banyak minum Anda hari ini?',
     'Bagaimana pola tidur Anda?',
     'Sejak kapan keluhan terasa?',
+  ];
+
+  static const _balasanCepatPasien = [
+    'Halo Dok, saya sudah siap konsultasi.',
+    'Keluhan ini sudah terasa sejak kemarin.',
+    'Terima kasih atas sarannya, Dok.',
   ];
 
   final _input = TextEditingController();
@@ -46,13 +52,15 @@ class _KonsultasiRoomPageState extends State<KonsultasiRoomPage> {
       .collection('pesan')
       .orderBy('createdAt', descending: true)
       .snapshots();
+  late final _call = _doc.collection('call').doc('aktif').snapshots();
   late final Timer _timer;
 
   @override
   void initState() {
     super.initState();
-    // Memperbarui penghitung durasi setiap detik
-    _timer = Timer.periodic(const Duration(seconds: 1), (_) => setState(() {}));
+    _timer = Timer.periodic(const Duration(seconds: 1), (_) {
+      if (mounted) setState(() {});
+    });
   }
 
   @override
@@ -62,13 +70,29 @@ class _KonsultasiRoomPageState extends State<KonsultasiRoomPage> {
     super.dispose();
   }
 
-  TextStyle _text(double size,
-      {FontWeight weight = FontWeight.normal,
-        Color color = const Color(0xFF26364A)}) =>
+  TextStyle _text(
+    double size, {
+    FontWeight weight = FontWeight.normal,
+    Color color = const Color(0xFF26364A),
+  }) =>
       GoogleFonts.poppins(fontSize: size, fontWeight: weight, color: color);
 
-  void _error(Object e) => Get.snackbar('Gagal', '$e',
-      snackPosition: SnackPosition.BOTTOM);
+  void _error(Object e) => Get.snackbar(
+        'Gagal',
+        '$e',
+        snackPosition: SnackPosition.BOTTOM,
+      );
+
+  Future<void> _mulaiSesiDariRoom() async {
+    try {
+      await _doc.update({
+        'status': 'berlangsung',
+        'mulaiAt': FieldValue.serverTimestamp(),
+      });
+    } catch (e) {
+      _error(e);
+    }
+  }
 
   Future<void> _kirim(String teks, {String tipe = 'teks'}) async {
     if (teks.trim().isEmpty) return;
@@ -84,17 +108,18 @@ class _KonsultasiRoomPageState extends State<KonsultasiRoomPage> {
     }
   }
 
-  Future<void> _videoCall({bool undang = true}) async {
+  Future<void> _videoCall({bool undang = true, required String namaLawan}) async {
     if (undang) {
       await _kirim(
-        'Ayo bergabung ke video call.',
+        'Mengundang bergabung ke video call.',
         tipe: 'video',
       );
     }
-
+    if (!mounted) return;
     Get.to(
-          () => VideoCallPage(
+      () => VideoCallPage(
         konsultasiId: widget.konsultasiId,
+        namaLawan: namaLawan,
       ),
     );
   }
@@ -107,11 +132,13 @@ class _KonsultasiRoomPageState extends State<KonsultasiRoomPage> {
         content: const Text('Pesan tidak bisa dikirim lagi setelah diakhiri.'),
         actions: [
           TextButton(
-              onPressed: () => Navigator.pop(context, false),
-              child: const Text('Batal')),
+            onPressed: () => Navigator.pop(context, false),
+            child: const Text('Batal'),
+          ),
           TextButton(
-              onPressed: () => Navigator.pop(context, true),
-              child: const Text('Akhiri')),
+            onPressed: () => Navigator.pop(context, true),
+            child: const Text('Akhiri'),
+          ),
         ],
       ),
     );
@@ -148,10 +175,22 @@ class _KonsultasiRoomPageState extends State<KonsultasiRoomPage> {
           );
         }
 
-        final aktif = data['status'] == 'berlangsung';
-        final nama = widget.isDokter
-            ? data['pasienNama'] ?? data['namaPasien'] ?? 'Pasien'
-            : data['dokterNama'] ?? data['namaDokter'] ?? 'Dokter';
+        final status = (data['status'] ?? 'menunggu').toString().toLowerCase();
+        final aktif = status == 'berlangsung';
+        final nama = (widget.isDokter
+                ? data['pasienNama'] ?? data['namaPasien'] ?? 'Pasien'
+                : data['dokterNama'] ?? data['namaDokter'] ?? 'Dokter')
+            .toString();
+
+        final subStatus = aktif
+            ? 'Berlangsung, ${_durasi(data['mulaiAt'])}'
+            : status == 'selesai'
+                ? 'Konsultasi selesai'
+                : status == 'dibatalkan'
+                    ? 'Konsultasi dibatalkan'
+                    : (status == 'terjadwal' || status == 'dikonfirmasi')
+                        ? 'Menunggu dokter memulai sesi'
+                        : 'Menunggu konfirmasi dokter';
 
         return Scaffold(
           backgroundColor: bg,
@@ -162,36 +201,36 @@ class _KonsultasiRoomPageState extends State<KonsultasiRoomPage> {
             title: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text('$nama', style: _text(14, weight: FontWeight.w700)),
-                Text(
-                  aktif
-                      ? 'Berlangsung, ${_durasi(data['mulaiAt'])}'
-                      : data['status'] == 'selesai'
-                      ? 'Konsultasi selesai'
-                      : 'Menunggu dokter memulai',
-                  style: _text(10, color: primary),
-                ),
+                Text(nama, style: _text(14, weight: FontWeight.w700)),
+                Text(subStatus, style: _text(10, color: primary)),
               ],
             ),
             actions: [
               IconButton(
                 tooltip: 'Video call',
-                onPressed: aktif ? _videoCall : null,
+                onPressed: aktif ? () => _videoCall(namaLawan: nama) : null,
                 icon: const Icon(Icons.videocam_outlined),
               ),
               if (widget.isDokter && aktif)
                 TextButton(
                   onPressed: _akhiri,
-                  child: Text('Akhiri',
-                      style: _text(11,
-                          weight: FontWeight.w700, color: Colors.red)),
+                  child: Text(
+                    'Akhiri',
+                    style: _text(
+                      11,
+                      weight: FontWeight.w700,
+                      color: Colors.red,
+                    ),
+                  ),
                 ),
             ],
           ),
           body: SafeArea(
             child: Column(
               children: [
-                Expanded(child: _daftarPesan(aktif)),
+                if (!aktif) _bannerStatus(status),
+                if (aktif) _bannerVideoCallAktif(nama),
+                Expanded(child: _daftarPesan(aktif, nama)),
                 if (aktif) _kolomInput(),
               ],
             ),
@@ -201,7 +240,118 @@ class _KonsultasiRoomPageState extends State<KonsultasiRoomPage> {
     );
   }
 
-  Widget _daftarPesan(bool aktif) {
+  Widget _bannerStatus(String status) {
+    final String pesan;
+    if (status == 'selesai') {
+      pesan = 'Konsultasi telah selesai. Anda dapat membaca riwayat pesan di bawah.';
+    } else if (status == 'dibatalkan') {
+      pesan = 'Konsultasi ini telah dibatalkan.';
+    } else if (status == 'terjadwal' || status == 'dikonfirmasi') {
+      pesan = widget.isDokter
+          ? 'Jadwal sudah dikonfirmasi. Mulai sesi agar chat & video call aktif.'
+          : 'Jadwal sudah dikonfirmasi. Menunggu dokter memulai sesi konsultasi...';
+    } else {
+      pesan = 'Menunggu dokter menerima permintaan konsultasi.';
+    }
+
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+      color: primary.withValues(alpha: 0.08),
+      child: Row(
+        children: [
+          const Icon(Icons.info_outline_rounded, size: 18, color: primary),
+          const SizedBox(width: 10),
+          Expanded(child: Text(pesan, style: _text(11, color: primary))),
+          if (widget.isDokter &&
+              (status == 'terjadwal' || status == 'dikonfirmasi'))
+            FilledButton(
+              onPressed: _mulaiSesiDariRoom,
+              style: FilledButton.styleFrom(
+                backgroundColor: primary,
+                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+              ),
+              child: Text(
+                'Mulai',
+                style: _text(11, weight: FontWeight.w700, color: Colors.white),
+              ),
+            ),
+        ],
+      ),
+    );
+  }
+
+  Widget _bannerVideoCallAktif(String namaLawan) {
+    return StreamBuilder<DocumentSnapshot<Map<String, dynamic>>>(
+      stream: _call,
+      builder: (context, snap) {
+        final callData = snap.data?.data();
+        if (callData == null) return const SizedBox.shrink();
+        final statusCall = (callData['status'] ?? '').toString();
+        final callerId = (callData['callerId'] ?? '').toString();
+        if (callerId.isEmpty ||
+            callerId == uid ||
+            (statusCall != 'calling' && statusCall != 'connected')) {
+          return const SizedBox.shrink();
+        }
+
+        return Container(
+          width: double.infinity,
+          margin: const EdgeInsets.fromLTRB(12, 10, 12, 0),
+          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+          decoration: BoxDecoration(
+            color: const Color(0xFF12864B),
+            borderRadius: BorderRadius.circular(16),
+          ),
+          child: Row(
+            children: [
+              const Icon(Icons.videocam_rounded, color: Colors.white, size: 22),
+              const SizedBox(width: 10),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      'Panggilan Video Berlangsung',
+                      style: _text(
+                        12,
+                        weight: FontWeight.w700,
+                        color: Colors.white,
+                      ),
+                    ),
+                    Text(
+                      '$namaLawan mengundang Anda bergabung',
+                      style: _text(10, color: Colors.white70),
+                    ),
+                  ],
+                ),
+              ),
+              ElevatedButton(
+                onPressed: () =>
+                    _videoCall(undang: false, namaLawan: namaLawan),
+                style: ElevatedButton.styleFrom(
+                  backgroundColor: Colors.white,
+                  foregroundColor: const Color(0xFF12864B),
+                  elevation: 0,
+                  padding: const EdgeInsets.symmetric(horizontal: 12),
+                ),
+                child: Text(
+                  'Gabung',
+                  style: _text(
+                    11,
+                    weight: FontWeight.w700,
+                    color: const Color(0xFF12864B),
+                  ),
+                ),
+              ),
+            ],
+          ),
+        );
+      },
+    );
+  }
+
+  Widget _daftarPesan(bool aktif, String namaLawan) {
     return StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
       stream: _pesan,
       builder: (context, snapshot) {
@@ -215,21 +365,31 @@ class _KonsultasiRoomPageState extends State<KonsultasiRoomPage> {
         final docs = snapshot.data!.docs;
         if (docs.isEmpty) {
           return Center(
-              child: Text('Belum ada pesan.',
-                  style: _text(11, color: Colors.grey)));
+            child: Padding(
+              padding: const EdgeInsets.all(24),
+              child: Text(
+                aktif
+                    ? 'Ruang konsultasi aktif. Kirim pesan atau tekan ikon kamera untuk video call dengan $namaLawan.'
+                    : 'Belum ada pesan.',
+                textAlign: TextAlign.center,
+                style: _text(11, color: Colors.grey),
+              ),
+            ),
+          );
         }
 
         return ListView.builder(
           reverse: true,
           padding: const EdgeInsets.all(16),
           itemCount: docs.length,
-          itemBuilder: (context, i) => _gelembung(docs[i].data(), aktif),
+          itemBuilder: (context, i) =>
+              _gelembung(docs[i].data(), aktif, namaLawan),
         );
       },
     );
   }
 
-  Widget _gelembung(Map<String, dynamic> m, bool aktif) {
+  Widget _gelembung(Map<String, dynamic> m, bool aktif, String namaLawan) {
     final saya = m['senderId'] == uid;
     final waktu = m['createdAt'];
     final jam = waktu is Timestamp
@@ -240,11 +400,12 @@ class _KonsultasiRoomPageState extends State<KonsultasiRoomPage> {
       alignment: saya ? Alignment.centerRight : Alignment.centerLeft,
       child: Column(
         crossAxisAlignment:
-        saya ? CrossAxisAlignment.end : CrossAxisAlignment.start,
+            saya ? CrossAxisAlignment.end : CrossAxisAlignment.start,
         children: [
           Container(
             constraints: BoxConstraints(
-                maxWidth: MediaQuery.sizeOf(context).width * 0.75),
+              maxWidth: MediaQuery.sizeOf(context).width * 0.75,
+            ),
             padding: const EdgeInsets.all(14),
             decoration: BoxDecoration(
               color: saya ? primary : Colors.white,
@@ -253,15 +414,22 @@ class _KonsultasiRoomPageState extends State<KonsultasiRoomPage> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text('${m['teks'] ?? ''}',
-                    style: _text(12,
-                        color: saya ? Colors.white : const Color(0xFF26364A))),
-                if (m['tipe'] == 'video' && aktif)
-                  FilledButton.tonalIcon(
-                    onPressed: () => _videoCall(undang: false),
-                    icon: const Icon(Icons.videocam),
-                    label: const Text('Gabung'),
+                Text(
+                  '${m['teks'] ?? ''}',
+                  style: _text(
+                    12,
+                    color: saya ? Colors.white : const Color(0xFF26364A),
                   ),
+                ),
+                if (m['tipe'] == 'video' && aktif) ...[
+                  const SizedBox(height: 8),
+                  FilledButton.tonalIcon(
+                    onPressed: () =>
+                        _videoCall(undang: false, namaLawan: namaLawan),
+                    icon: const Icon(Icons.videocam),
+                    label: const Text('Gabung Video Call'),
+                  ),
+                ],
               ],
             ),
           ),
@@ -275,6 +443,9 @@ class _KonsultasiRoomPageState extends State<KonsultasiRoomPage> {
   }
 
   Widget _kolomInput() {
+    final saran =
+        widget.isDokter ? _balasanCepatDokter : _balasanCepatPasien;
+
     void kirim() {
       final teks = _input.text;
       _input.clear();
@@ -285,22 +456,21 @@ class _KonsultasiRoomPageState extends State<KonsultasiRoomPage> {
       padding: const EdgeInsets.fromLTRB(12, 4, 12, 12),
       child: Column(
         children: [
-          if (widget.isDokter)
-            SingleChildScrollView(
-              scrollDirection: Axis.horizontal,
-              child: Row(
-                children: [
-                  for (final t in _balasanCepat)
-                    Padding(
-                      padding: const EdgeInsets.only(right: 8),
-                      child: ActionChip(
-                        label: Text(t, style: _text(10)),
-                        onPressed: () => _kirim(t),
-                      ),
+          SingleChildScrollView(
+            scrollDirection: Axis.horizontal,
+            child: Row(
+              children: [
+                for (final t in saran)
+                  Padding(
+                    padding: const EdgeInsets.only(right: 8),
+                    child: ActionChip(
+                      label: Text(t, style: _text(10)),
+                      onPressed: () => _kirim(t),
                     ),
-                ],
-              ),
+                  ),
+              ],
             ),
+          ),
           const SizedBox(height: 6),
           TextField(
             controller: _input,

@@ -67,6 +67,44 @@ service cloud.firestore {
       allow delete: if isAdmin();
     }
 
+    // Subkoleksi milik pengguna (log kebiasaan & olahraga)
+    match /users/{userId}/{sub=**} {
+      allow read, write: if isOwner(userId) || isAdmin();
+    }
+
+    // Rules untuk konsultasi, ruang chat (`pesan`), dan signaling video call (`call`)
+    match /konsultasi/{konsultasiId} {
+      function isParticipant() {
+        return signedIn() && (
+          resource.data.pasienId == request.auth.uid ||
+          resource.data.dokterId == request.auth.uid
+        );
+      }
+
+      allow read: if isParticipant() || isAdmin();
+      allow create: if signedIn()
+        && request.resource.data.pasienId == request.auth.uid
+        && request.resource.data.status == 'menunggu';
+      allow update: if isParticipant() || isAdmin();
+      allow delete: if isAdmin();
+
+      match /pesan/{pesanId} {
+        allow read, create: if signedIn() && (
+          get(/databases/$(database)/documents/konsultasi/$(konsultasiId)).data.pasienId == request.auth.uid ||
+          get(/databases/$(database)/documents/konsultasi/$(konsultasiId)).data.dokterId == request.auth.uid ||
+          isAdmin()
+        );
+      }
+
+      match /call/{callId} {
+        allow read, write: if signedIn() && (
+          get(/databases/$(database)/documents/konsultasi/$(konsultasiId)).data.pasienId == request.auth.uid ||
+          get(/databases/$(database)/documents/konsultasi/$(konsultasiId)).data.dokterId == request.auth.uid ||
+          isAdmin()
+        );
+      }
+    }
+
     // Default match: Tolak akses publik ke koleksi lain yang tidak terdefinisi
     match /{document=**} {
       allow read, write: if false;

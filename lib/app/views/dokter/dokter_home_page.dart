@@ -6,6 +6,7 @@ import 'package:google_fonts/google_fonts.dart';
 
 import 'dokter_pasien_page.dart';
 import 'dokter_profile_page.dart';
+import 'konsultasi_room_page.dart';
 
 import 'package:sehatku/app/widgets/floating_nav_bar.dart';
 
@@ -64,10 +65,11 @@ class _DokterHomePageState extends State<DokterHomePage> {
     ].contains(status.toLowerCase());
   }
 
-  Future<void> _updateStatus(String id, String status) async {
+  Future<bool> _updateStatus(String id, String status) async {
     try {
       await FirebaseFirestore.instance.collection(_collection).doc(id).update({
         'status': status,
+        if (status == 'berlangsung') 'mulaiAt': FieldValue.serverTimestamp(),
       });
 
       Get.snackbar(
@@ -81,13 +83,22 @@ class _DokterHomePageState extends State<DokterHomePage> {
         backgroundColor: green,
         colorText: Colors.white,
       );
+      return true;
     } catch (e) {
       Get.snackbar(
         'Gagal',
         'Tidak dapat memperbarui konsultasi: $e',
         snackPosition: SnackPosition.BOTTOM,
       );
+      return false;
     }
+  }
+
+  Future<void> _mulaiAtauBukaRoom(String id, String status) async {
+    if (status != 'berlangsung' && !await _updateStatus(id, 'berlangsung')) {
+      return;
+    }
+    Get.to(() => KonsultasiRoomPage(konsultasiId: id, isDokter: true));
   }
 
   @override
@@ -194,7 +205,10 @@ class _DokterHomePageState extends State<DokterHomePage> {
               }).toList();
 
               final scheduled = all.where((doc) {
-                return doc.data()['status'] == 'terjadwal';
+                final s = (doc.data()['status'] ?? '').toString().toLowerCase();
+                return s == 'terjadwal' ||
+                    s == 'dikonfirmasi' ||
+                    s == 'berlangsung';
               }).toList();
 
               final completed = all.where((doc) {
@@ -202,6 +216,8 @@ class _DokterHomePageState extends State<DokterHomePage> {
               }).toList();
 
               final upcoming = scheduled.where((doc) {
+                final s = (doc.data()['status'] ?? '').toString().toLowerCase();
+                if (s == 'berlangsung') return true;
                 final date = _date(doc.data()['tanggal']);
 
                 if (date == null) return true;
@@ -212,6 +228,11 @@ class _DokterHomePageState extends State<DokterHomePage> {
               }).toList();
 
               upcoming.sort((a, b) {
+                final sa = (a.data()['status'] ?? '').toString().toLowerCase();
+                final sb = (b.data()['status'] ?? '').toString().toLowerCase();
+                if (sa == 'berlangsung' && sb != 'berlangsung') return -1;
+                if (sb == 'berlangsung' && sa != 'berlangsung') return 1;
+
                 final dateA = _date(a.data()['tanggal']);
                 final dateB = _date(b.data()['tanggal']);
 
@@ -467,6 +488,8 @@ class _DokterHomePageState extends State<DokterHomePage> {
   Widget _buildUpcoming(QueryDocumentSnapshot<Map<String, dynamic>> doc) {
     final data = doc.data();
     final date = _date(data['tanggal']);
+    final status = (data['status'] ?? '').toString().toLowerCase();
+    final berlangsung = status == 'berlangsung';
 
     return Container(
       padding: const EdgeInsets.all(16),
@@ -511,7 +534,7 @@ class _DokterHomePageState extends State<DokterHomePage> {
           SizedBox(
             width: double.infinity,
             child: ElevatedButton(
-              onPressed: () => _updateStatus(doc.id, 'berlangsung'),
+              onPressed: () => _mulaiAtauBukaRoom(doc.id, status),
               style: ElevatedButton.styleFrom(
                 backgroundColor: Colors.white,
                 foregroundColor: primary,
@@ -520,7 +543,7 @@ class _DokterHomePageState extends State<DokterHomePage> {
                 ),
               ),
               child: Text(
-                'Mulai Konsultasi',
+                berlangsung ? 'Masuk Ruang Konsultasi' : 'Mulai Konsultasi',
                 style: _text(11, weight: FontWeight.w700, color: primary),
               ),
             ),

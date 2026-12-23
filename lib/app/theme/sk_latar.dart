@@ -59,12 +59,11 @@ class SkHeader extends StatelessWidget {
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Text(judul, style: p.t(22, w: FontWeight.w800, ls: -0.5)),
-              if (sub case final s?)
-                Text(s, style: p.t(12, color: p.muted)),
+              if (sub case final s?) Text(s, style: p.t(12, color: p.muted)),
             ],
           ),
         ),
-        if (trailing != null) trailing!,
+        ?trailing,
       ],
     );
   }

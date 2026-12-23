@@ -105,6 +105,27 @@ class IzinService {
     return const IzinResult.ditolak('Izin kamera dibutuhkan untuk mengambil foto.');
   }
 
+  static Future<IzinResult> cekMikrofon() async {
+    if (kIsWeb) return const IzinResult.diizinkan();
+
+    var status = await ph.Permission.microphone.status;
+    if (status.isDenied) {
+      status = await ph.Permission.microphone.request();
+    }
+    if (status.isGranted || status.isLimited) {
+      return const IzinResult.diizinkan();
+    }
+    if (status.isPermanentlyDenied || status.isRestricted) {
+      return const IzinResult.ditolak(
+        'Izin mikrofon ditolak permanen. Aktifkan lewat Pengaturan aplikasi.',
+        permanen: true,
+      );
+    }
+    return const IzinResult.ditolak(
+      'Izin mikrofon dibutuhkan untuk panggilan video/suara.',
+    );
+  }
+
   static Future<IzinResult> cekGaleri() async {
     if (kIsWeb) return const IzinResult.diizinkan();
 

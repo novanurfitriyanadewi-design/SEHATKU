@@ -4,15 +4,18 @@ import 'dart:math' as math;
 import 'dart:typed_data';
 
 import 'dart:ui' as ui;
+
 import 'package:flutter/rendering.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/foundation.dart' show kIsWeb, debugPrint, compute;
 import 'package:flutter/material.dart';
+import 'package:flutter_map/flutter_map.dart';
 import 'package:geolocator/geolocator.dart';
 import 'package:get/get.dart';
 import 'package:image/image.dart' as img;
 import 'package:image_picker/image_picker.dart';
+import 'package:latlong2/latlong.dart' show LatLng;
 
 import '../../controllers/download_helper.dart';
 import '../../controllers/izin_service.dart';
@@ -31,8 +34,9 @@ String? _encodeFotoBase64(Uint8List bytes) {
   List<int> hasil = const [];
 
   for (var i = 0; i < 4; i++) {
-    final kecil =
-    asli.width > lebar ? img.copyResize(asli, width: lebar) : asli;
+    final kecil = asli.width > lebar
+        ? img.copyResize(asli, width: lebar)
+        : asli;
     hasil = img.encodeJpg(kecil, quality: kualitas);
     final b64 = base64Encode(hasil);
     if (b64.length < 500000) return b64;
@@ -45,10 +49,7 @@ String? _encodeFotoBase64(Uint8List bytes) {
 class TrackerLariPage extends StatefulWidget {
   final String jenis;
 
-  const TrackerLariPage({
-    super.key,
-    this.jenis = 'Lari',
-  });
+  const TrackerLariPage({super.key, this.jenis = 'Lari'});
 
   @override
   State<TrackerLariPage> createState() => _TrackerLariPageState();
@@ -59,12 +60,24 @@ class _TrackerLariPageState extends State<TrackerLariPage> {
   String? _error;
   bool _izinDitolak = false;
   bool _jeda = false;
+  bool _memulai = false;
   bool _menyimpan = false;
+
+  final MapController _mapController = MapController();
+  bool _mapReady = false;
+  bool _ikutiGps = true;
+  double _mapZoom = 17;
+  Position? _posisiPreview;
 
   final List<Position> _rute = [];
   double _jarakM = 0;
   int _detik = 0;
-  String _alamat = '-';
+  String _alamatMulai = '-';
+  String _alamatTerkini = '-';
+  Position? _lastGeocodePos;
+  DateTime? _lastGeocodeAt;
+  bool _updatingAlamat = false;
+  int _sesiToken = 0;
   Uint8List? _fotoBytes;
 
   final GlobalKey _kartuKey = GlobalKey();
@@ -84,7 +97,9 @@ class _TrackerLariPageState extends State<TrackerLariPage> {
       RenderRepaintBoundary boundary =
           context.findRenderObject() as RenderRepaintBoundary;
       ui.Image image = await boundary.toImage(pixelRatio: 3.0);
-      ByteData? byteData = await image.toByteData(format: ui.ImageByteFormat.png);
+      ByteData? byteData = await image.toByteData(
+        format: ui.ImageByteFormat.png,
+      );
       if (byteData == null) {
         throw Exception('Gagal membuat gambar dari kartu.');
       }
@@ -101,10 +116,44 @@ class _TrackerLariPageState extends State<TrackerLariPage> {
   Timer? _timer;
 
   @override
+  void initState() {
+    super.initState();
+    _muatLokasiAwalJikaDiizinkan();
+  }
+
+  @override
   void dispose() {
+    _sesiToken++;
     _sub?.cancel();
     _timer?.cancel();
+    _mapController.dispose();
     super.dispose();
+  }
+
+  Future<void> _muatLokasiAwalJikaDiizinkan() async {
+    try {
+      if (!await Geolocator.isLocationServiceEnabled()) return;
+      final izin = await Geolocator.checkPermission();
+      if (izin != LocationPermission.whileInUse &&
+          izin != LocationPermission.always) {
+        return;
+      }
+      final pos = await LokasiService.posisiSekarang();
+      if (!mounted || _fase != _Fase.siap) return;
+      setState(() => _posisiPreview = pos);
+      _geserPetaKe(pos);
+      _perbaruiAlamat(pos, awal: true);
+    } catch (_) {
+      // Abaikan jika lokasi awal belum siap saat halaman baru dibuka.
+    }
+  }
+
+  void _geserPetaKe(Position pos, {double? zoom}) {
+    if (!_mapReady || !mounted) return;
+    _mapController.move(
+      LatLng(pos.latitude, pos.longitude),
+      zoom ?? _mapZoom,
+    );
   }
 
   // ---------------- logika ----------------
@@ -135,44 +184,108 @@ class _TrackerLariPageState extends State<TrackerLariPage> {
 
   int get _kalori => (_jarakKm * _kaloriPerKm).round();
 
+  Future<void> _perbaruiAlamat(Position pos, {bool awal = false}) async {
+    if (!awal && _updatingAlamat) return;
+
+    if (!awal) {
+      final jarak = _lastGeocodePos == null
+          ? double.infinity
+          : Geolocator.distanceBetween(
+              _lastGeocodePos!.latitude,
+              _lastGeocodePos!.longitude,
+              pos.latitude,
+              pos.longitude,
+            );
+      final jeda = _lastGeocodeAt == null
+          ? const Duration(minutes: 1)
+          : DateTime.now().difference(_lastGeocodeAt!);
+      final belumAdaAlamat =
+          _alamatTerkini == '-' || _alamatTerkini == 'Alamat tidak ditemukan';
+
+      final perluUpdate = jarak >= 50 ||
+          (jarak >= 10 && jeda.inSeconds >= 15) ||
+          (belumAdaAlamat && jeda.inSeconds >= 15);
+      if (!perluUpdate) return;
+    }
+
+    final token = _sesiToken;
+    _updatingAlamat = true;
+    _lastGeocodePos = pos;
+    _lastGeocodeAt = DateTime.now();
+
+    try {
+      final hasil = await LokasiService.alamat(pos.latitude, pos.longitude);
+      if (!mounted || token != _sesiToken) return;
+
+      final valid = hasil != 'Alamat tidak ditemukan';
+      if (valid || awal) {
+        setState(() {
+          _alamatTerkini = hasil;
+          if (awal ||
+              _alamatMulai == '-' ||
+              _alamatMulai == 'Alamat tidak ditemukan') {
+            _alamatMulai = hasil;
+          }
+        });
+      }
+    } finally {
+      if (token == _sesiToken) {
+        _updatingAlamat = false;
+      }
+    }
+  }
+
   Future<void> _mulai() async {
+    if (_memulai) return;
     setState(() {
+      _memulai = true;
       _error = null;
       _izinDitolak = false;
     });
 
-    final izin = await LokasiService.cekIzinDetail();
-    if (!izin.ok) {
-      if (!mounted) return;
-      setState(() {
-        _error = izin.pesan;
-        _izinDitolak = izin.permanen;
-      });
-      return;
-    }
-
     try {
+      final izin = await LokasiService.cekIzinDetail();
+      if (!izin.ok) {
+        if (!mounted) return;
+        setState(() {
+          _error = izin.pesan;
+          _izinDitolak = izin.permanen;
+        });
+        return;
+      }
+
       final awal = await LokasiService.posisiSekarang();
       if (!mounted) return;
 
+      _sesiToken++;
       _sub?.cancel();
       _timer?.cancel();
 
       _rute
         ..clear()
         ..add(awal);
+      _posisiPreview = awal;
       _jarakM = 0;
       _detik = 0;
       _jeda = false;
+      _ikutiGps = true;
+      _mapZoom = 17;
+      _alamatMulai = '-';
+      _alamatTerkini = 'Mencari alamat...';
+      _lastGeocodePos = null;
+      _lastGeocodeAt = null;
+      _updatingAlamat = false;
 
       setState(() => _fase = _Fase.jalan);
 
-      LokasiService.alamat(awal.latitude, awal.longitude).then((a) {
-        if (mounted) setState(() => _alamat = a);
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        _geserPetaKe(awal, zoom: 17);
       });
 
+      _perbaruiAlamat(awal, awal: true);
+
       _sub = LokasiService.streamPosisi().listen(
-            (pos) {
+        (pos) {
           if (!mounted || _jeda || _rute.isEmpty) return;
           final last = _rute.last;
           final jarak = Geolocator.distanceBetween(
@@ -181,11 +294,19 @@ class _TrackerLariPageState extends State<TrackerLariPage> {
             pos.latitude,
             pos.longitude,
           );
-          if (jarak < 1.5) return;
           setState(() {
-            _jarakM += jarak;
-            _rute.add(pos);
+            _posisiPreview = pos;
+            if (jarak >= 1.5) {
+              _jarakM += jarak;
+              _rute.add(pos);
+            }
           });
+          if (_ikutiGps) {
+            _geserPetaKe(pos);
+          }
+          if (jarak >= 1.5) {
+            _perbaruiAlamat(pos);
+          }
         },
         onError: (_) {
           if (mounted) {
@@ -201,10 +322,14 @@ class _TrackerLariPageState extends State<TrackerLariPage> {
       if (mounted) {
         setState(() => _error = 'Gagal membaca lokasi. Coba lagi.');
       }
+    } finally {
+      if (mounted) setState(() => _memulai = false);
     }
   }
 
   void _selesai() {
+    _sesiToken++;
+    _updatingAlamat = false;
     _sub?.cancel();
     _timer?.cancel();
     setState(() {
@@ -235,8 +360,9 @@ class _TrackerLariPageState extends State<TrackerLariPage> {
     final now = DateTime.now();
     final tgl =
         '${now.year}-${now.month.toString().padLeft(2, '0')}-${now.day.toString().padLeft(2, '0')}';
-    final userRef =
-    FirebaseFirestore.instance.collection('users').doc(user.uid);
+    final userRef = FirebaseFirestore.instance
+        .collection('users')
+        .doc(user.uid);
     final sesiRef = userRef.collection('olahraga').doc();
 
     try {
@@ -258,16 +384,16 @@ class _TrackerLariPageState extends State<TrackerLariPage> {
         'durasiDetik': _detik,
         'pace': _pace,
         'kalori': _kalori,
-        'alamatMulai': _alamat,
+        'alamatMulai': _alamatMulai == '-' ? _alamatTerkini : _alamatMulai,
+        'alamatAkhir': _alamatTerkini,
         'rute': ruteRingkas,
-        if (fotoBase64 case final foto?) 'fotoBase64': foto,
+        'fotoBase64': ?fotoBase64,
         'createdAt': FieldValue.serverTimestamp(),
       });
 
-      await userRef.collection('log').doc(tgl).set(
-        {'olahraga': FieldValue.increment(menit)},
-        SetOptions(merge: true),
-      );
+      await userRef.collection('log').doc(tgl).set({
+        'olahraga': FieldValue.increment(menit),
+      }, SetOptions(merge: true));
 
       if (!mounted) return;
       Get.back();
@@ -356,11 +482,16 @@ class _TrackerLariPageState extends State<TrackerLariPage> {
           OutlinedButton.icon(
             onPressed: _unduhKartu,
             icon: Icon(Icons.download_rounded, color: p.accent),
-            label: Text('Unduh Kartu / Foto ke Galeri', style: p.t(13, w: FontWeight.w700, color: p.accent)),
+            label: Text(
+              'Unduh Kartu / Foto ke Galeri',
+              style: p.t(13, w: FontWeight.w700, color: p.accent),
+            ),
             style: OutlinedButton.styleFrom(
               minimumSize: const Size(double.infinity, 48),
               side: BorderSide(color: p.accent, width: 1.5),
-              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(22)),
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(22),
+              ),
             ),
           ),
           const SizedBox(height: 16),
@@ -386,81 +517,231 @@ class _TrackerLariPageState extends State<TrackerLariPage> {
   }
 
   Widget _petaRute(Pal p) {
+    final posAktif = _rute.isNotEmpty ? _rute.last : _posisiPreview;
+    final titikRute = [
+      for (final titik in _rute) LatLng(titik.latitude, titik.longitude),
+    ];
+
     return Container(
       width: double.infinity,
       decoration: p.card(r: 28),
       clipBehavior: Clip.antiAlias,
       child: Stack(
         children: [
-          Positioned.fill(
-            child: CustomPaint(
-              painter: _GridPainter(p.accent.withValues(alpha: 0.07)),
-            ),
-          ),
-          Positioned.fill(
-            child: _rute.length < 2
-                ? _petaKosong(p)
-                : Padding(
-              padding: const EdgeInsets.fromLTRB(28, 64, 28, 28),
+          if (posAktif == null) ...[
+            Positioned.fill(
               child: CustomPaint(
-                painter: _RutePainter(_rute, p.accent),
+                painter: _GridPainter(p.accent.withValues(alpha: 0.07)),
               ),
             ),
-          ),
-          if (_fase != _Fase.siap)
-            Positioned(
-              left: 14,
-              top: 14,
-              right: 14,
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
+            Positioned.fill(child: _petaKosong(p)),
+          ] else
+            Positioned.fill(
+              child: FlutterMap(
+                mapController: _mapController,
+                options: MapOptions(
+                  initialCenter: LatLng(posAktif.latitude, posAktif.longitude),
+                  initialZoom: _mapZoom,
+                  minZoom: 5,
+                  maxZoom: 19,
+                  onMapReady: () {
+                    _mapReady = true;
+                    _geserPetaKe(posAktif);
+                  },
+                  onPositionChanged: (cam, hasGesture) {
+                    _mapZoom = cam.zoom;
+                    if (hasGesture && _ikutiGps) {
+                      setState(() => _ikutiGps = false);
+                    }
+                  },
+                ),
                 children: [
-                  _chip(
-                    p,
-                    isi: Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        Container(
-                          width: 8,
-                          height: 8,
-                          decoration: BoxDecoration(
-                            color: _jeda ? Colors.orange : Pal.danger,
-                            shape: BoxShape.circle,
-                          ),
-                        ),
-                        const SizedBox(width: 6),
-                        Text(
-                          _jeda ? 'Dijeda' : 'Merekam',
-                          style: p.t(11, w: FontWeight.w700, color: p.accent),
+                  TileLayer(
+                    urlTemplate:
+                        'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
+                    userAgentPackageName: 'com.example.sehatku',
+                  ),
+                  CircleLayer(
+                    circles: [
+                      CircleMarker(
+                        point: LatLng(posAktif.latitude, posAktif.longitude),
+                        radius: posAktif.accuracy.clamp(4.0, 60.0),
+                        useRadiusInMeter: true,
+                        color: p.accent.withValues(alpha: 0.16),
+                        borderStrokeWidth: 1.5,
+                        borderColor: p.accent.withValues(alpha: 0.45),
+                      ),
+                    ],
+                  ),
+                  if (titikRute.length >= 2)
+                    PolylineLayer(
+                      polylines: [
+                        Polyline(
+                          points: titikRute,
+                          color: p.accent,
+                          strokeWidth: 5,
+                          borderStrokeWidth: 2,
+                          borderColor: Colors.white,
+                          strokeCap: StrokeCap.round,
+                          strokeJoin: StrokeJoin.round,
                         ),
                       ],
                     ),
-                  ),
-                  const SizedBox(height: 8),
-                  Row(
-                    children: [
-                      Icon(Icons.place_rounded, size: 14, color: p.accent),
-                      const SizedBox(width: 4),
-                      Expanded(
-                        child: Text(
-                          _alamat,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: p.t(11, color: p.muted),
+                  MarkerLayer(
+                    markers: [
+                      if (titikRute.isNotEmpty && _fase == _Fase.jalan)
+                        Marker(
+                          point: titikRute.first,
+                          width: 24,
+                          height: 24,
+                          child: Container(
+                            decoration: BoxDecoration(
+                              color: Pal.ok,
+                              shape: BoxShape.circle,
+                              border: Border.all(color: Colors.white, width: 3),
+                              boxShadow: const [
+                                BoxShadow(
+                                  color: Colors.black26,
+                                  blurRadius: 4,
+                                ),
+                              ],
+                            ),
+                          ),
+                        ),
+                      Marker(
+                        point: LatLng(posAktif.latitude, posAktif.longitude),
+                        width: 26,
+                        height: 26,
+                        child: Container(
+                          decoration: BoxDecoration(
+                            color: p.accent,
+                            shape: BoxShape.circle,
+                            border: Border.all(color: Colors.white, width: 3.5),
+                            boxShadow: [
+                              BoxShadow(
+                                color: p.accent.withValues(alpha: 0.45),
+                                blurRadius: 10,
+                                spreadRadius: 2,
+                              ),
+                            ],
+                          ),
                         ),
                       ),
                     ],
                   ),
-                  if (_rute.isNotEmpty)
-                    Padding(
-                      padding: const EdgeInsets.only(left: 18, top: 2),
-                      child: Text(
-                        '${_rute.last.latitude.toStringAsFixed(5)}, '
-                            '${_rute.last.longitude.toStringAsFixed(5)}',
-                        style: p.t(10, color: p.muted),
-                      ),
-                    ),
                 ],
+              ),
+            ),
+          if (posAktif != null || _fase != _Fase.siap)
+            Positioned(
+              left: 12,
+              top: 12,
+              right: 12,
+              child: Container(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 12,
+                  vertical: 10,
+                ),
+                decoration: BoxDecoration(
+                  color: p.surface.withValues(alpha: 0.92),
+                  borderRadius: BorderRadius.circular(18),
+                  border: Border.all(color: p.border),
+                  boxShadow: p.shadow,
+                ),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Row(
+                      children: [
+                        _chip(
+                          p,
+                          isi: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Container(
+                                width: 8,
+                                height: 8,
+                                decoration: BoxDecoration(
+                                  color: _fase == _Fase.siap
+                                      ? Pal.ok
+                                      : (_jeda ? Colors.orange : Pal.danger),
+                                  shape: BoxShape.circle,
+                                ),
+                              ),
+                              const SizedBox(width: 6),
+                              Text(
+                                _fase == _Fase.siap
+                                    ? 'GPS Aktif'
+                                    : (_jeda ? 'Dijeda' : 'Merekam Rute'),
+                                style: p.t(
+                                  11,
+                                  w: FontWeight.w700,
+                                  color: p.accent,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                        const Spacer(),
+                        if (posAktif != null)
+                          Text(
+                            '±${posAktif.accuracy.round()} m',
+                            style: p.t(10, w: FontWeight.w600, color: p.muted),
+                          ),
+                      ],
+                    ),
+                    const SizedBox(height: 6),
+                    Row(
+                      children: [
+                        Icon(Icons.place_rounded, size: 14, color: p.accent),
+                        const SizedBox(width: 4),
+                        Expanded(
+                          child: Text(
+                            _alamatTerkini,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: p.t(11, w: FontWeight.w600),
+                          ),
+                        ),
+                      ],
+                    ),
+                    if (posAktif != null)
+                      Padding(
+                        padding: const EdgeInsets.only(left: 18, top: 2),
+                        child: Text(
+                          '${posAktif.latitude.toStringAsFixed(5)}, '
+                          '${posAktif.longitude.toStringAsFixed(5)}',
+                          style: p.t(10, color: p.muted),
+                        ),
+                      ),
+                  ],
+                ),
+              ),
+            ),
+          if (posAktif != null)
+            Positioned(
+              right: 12,
+              bottom: 12,
+              child: GestureDetector(
+                onTap: () {
+                  setState(() => _ikutiGps = true);
+                  _geserPetaKe(posAktif, zoom: 17);
+                },
+                child: Container(
+                  width: 42,
+                  height: 42,
+                  decoration: BoxDecoration(
+                    color: _ikutiGps ? p.accent : p.surface,
+                    shape: BoxShape.circle,
+                    border: Border.all(color: p.border),
+                    boxShadow: p.shadow,
+                  ),
+                  child: Icon(
+                    Icons.my_location_rounded,
+                    size: 20,
+                    color: _ikutiGps ? Colors.white : p.accent,
+                  ),
+                ),
               ),
             ),
         ],
@@ -630,7 +911,11 @@ class _TrackerLariPageState extends State<TrackerLariPage> {
   Widget _tombol(Pal p) {
     switch (_fase) {
       case _Fase.siap:
-        return SkPrimaryButton(label: 'Mulai ${widget.jenis}', onTap: _mulai);
+        return SkPrimaryButton(
+          label: 'Mulai ${widget.jenis}',
+          loading: _memulai,
+          onTap: _mulai,
+        );
       case _Fase.jalan:
         return Row(
           children: [
@@ -760,14 +1045,14 @@ class KartuHasilLari extends StatelessWidget {
             foto != null
                 ? Image.memory(foto!, fit: BoxFit.cover)
                 : Container(
-              decoration: const BoxDecoration(
-                gradient: LinearGradient(
-                  begin: Alignment.topCenter,
-                  end: Alignment.bottomCenter,
-                  colors: [Color(0xFF1B2A3A), Color(0xFF0D1620)],
-                ),
-              ),
-            ),
+                    decoration: const BoxDecoration(
+                      gradient: LinearGradient(
+                        begin: Alignment.topCenter,
+                        end: Alignment.bottomCenter,
+                        colors: [Color(0xFF1B2A3A), Color(0xFF0D1620)],
+                      ),
+                    ),
+                  ),
             Container(color: Colors.black.withValues(alpha: 0.25)),
             Align(
               alignment: const Alignment(0, -0.5),
@@ -783,11 +1068,11 @@ class KartuHasilLari extends StatelessWidget {
                     child: rute.length < 2
                         ? const SizedBox.shrink()
                         : CustomPaint(
-                      painter: _RutePainter(
-                        rute,
-                        const Color(0xFFFC4C02),
-                      ),
-                    ),
+                            painter: _RutePainter(
+                              rute,
+                              const Color(0xFFFC4C02),
+                            ),
+                          ),
                   ),
                   const SizedBox(height: 6),
                   const Text(

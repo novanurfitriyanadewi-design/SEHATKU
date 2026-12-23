@@ -6,6 +6,8 @@ import 'package:get/get.dart';
 import '../../controllers/izin_service.dart';
 import '../../controllers/lokasi_service.dart';
 import '../../theme/sehatku_dark.dart';
+import '../dokter/konsultasi_room_page.dart';
+import '../dokter/vidio_call.dart';
 
 // ───────────────────────── KONSTANTA & HELPER ─────────────────────────
 
@@ -314,6 +316,7 @@ class _DokterListPageState extends State<DokterListPage> {
               ),
             ],
           ),
+          _bannerKonsultasiAktif(p),
           const SizedBox(height: 16),
           Row(
             children: [
@@ -496,6 +499,114 @@ class _DokterListPageState extends State<DokterListPage> {
           ),
         ],
       ),
+    );
+  }
+
+  Widget _bannerKonsultasiAktif(Pal p) {
+    final uid = FirebaseAuth.instance.currentUser?.uid;
+    if (uid == null) return const SizedBox.shrink();
+
+    return StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
+      stream: FirebaseFirestore.instance
+          .collection('konsultasi')
+          .where('pasienId', isEqualTo: uid)
+          .snapshots(),
+      builder: (context, snap) {
+        final docs = snap.data?.docs ?? const [];
+        final aktifList = docs.where((d) {
+          final s = (d.data()['status'] ?? '').toString().toLowerCase();
+          return s == 'berlangsung' ||
+              s == 'terjadwal' ||
+              s == 'dikonfirmasi';
+        }).toList()
+          ..sort((a, b) {
+            final sa = (a.data()['status'] ?? '').toString().toLowerCase();
+            final sb = (b.data()['status'] ?? '').toString().toLowerCase();
+            if (sa == 'berlangsung' && sb != 'berlangsung') return -1;
+            if (sb == 'berlangsung' && sa != 'berlangsung') return 1;
+            final ta = a.data()['jadwal'];
+            final tb = b.data()['jadwal'];
+            if (ta is Timestamp && tb is Timestamp) return ta.compareTo(tb);
+            return 0;
+          });
+
+        if (aktifList.isEmpty) return const SizedBox.shrink();
+        final top = aktifList.first;
+        final m = top.data();
+        final status = (m['status'] ?? '').toString().toLowerCase();
+        final berlangsung = status == 'berlangsung';
+        final dokterNama = (m['dokterNama'] ?? 'Dokter').toString();
+        final jam = (m['jam'] ?? '-').toString();
+        final jenis = (m['jenis'] ?? 'Chat').toString();
+
+        return GestureDetector(
+          onTap: () => Get.to(
+            () => KonsultasiRoomPage(konsultasiId: top.id, isDokter: false),
+          ),
+          child: Container(
+            width: double.infinity,
+            margin: const EdgeInsets.only(top: 14),
+            padding: const EdgeInsets.all(14),
+            decoration: BoxDecoration(
+              gradient: LinearGradient(
+                colors: berlangsung
+                    ? const [Color(0xFF15803D), Color(0xFF16A34A)]
+                    : Pal.gradient,
+              ),
+              borderRadius: BorderRadius.circular(24),
+              boxShadow: p.shadow,
+            ),
+            child: Row(
+              children: [
+                Container(
+                  width: 44,
+                  height: 44,
+                  decoration: BoxDecoration(
+                    color: Colors.white.withValues(alpha: 0.18),
+                    shape: BoxShape.circle,
+                  ),
+                  child: Icon(
+                    jenis.toLowerCase().contains('video')
+                        ? Icons.videocam_rounded
+                        : Icons.chat_rounded,
+                    color: Colors.white,
+                  ),
+                ),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        berlangsung
+                            ? 'Sesi Berlangsung • $dokterNama'
+                            : 'Jadwal Dikonfirmasi • $dokterNama',
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: p.t(13, w: FontWeight.w800, color: Colors.white),
+                      ),
+                      const SizedBox(height: 2),
+                      Text(
+                        berlangsung
+                            ? 'Ketuk untuk masuk ke Ruang Chat & Video Call'
+                            : '$jam WIB ($jenis) • Buka Ruang Konsultasi',
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: p.t(11, color: Colors.white70),
+                      ),
+                    ],
+                  ),
+                ),
+                const Icon(
+                  Icons.arrow_forward_ios_rounded,
+                  size: 16,
+                  color: Colors.white,
+                ),
+              ],
+            ),
+          ),
+        );
+      },
     );
   }
 
@@ -1366,7 +1477,9 @@ class _KonfirmasiPageState extends State<KonfirmasiPage> {
     try {
       final db = FirebaseFirestore.instance;
       final u = await db.collection('users').doc(user.uid).get();
-      final nama = (u.data()?['nama'] ?? user.email ?? 'Pasien').toString();
+      final uData = u.data() ?? const <String, dynamic>{};
+      final nama = (uData['nama'] ?? user.email ?? 'Pasien').toString();
+      final fotoPasien = (uData['fotoUrl'] ?? uData['foto'] ?? '').toString();
 
       final dk = widget.dokter;
       final t = widget.tanggal;
@@ -1386,6 +1499,7 @@ class _KonfirmasiPageState extends State<KonfirmasiPage> {
           .set({
             'pasienId': user.uid,
             'pasienNama': nama,
+            if (fotoPasien.isNotEmpty) 'pasienFoto': fotoPasien,
             'dokterId': dk.id,
             'dokterNama': dk.nama,
             'spesialis': dk.spesialis,
@@ -1688,7 +1802,9 @@ class JadwalSayaPage extends StatelessWidget {
   const JadwalSayaPage({super.key});
 
   Color _warna(Pal p, String s) {
-    switch (s) {
+    switch (s.toLowerCase()) {
+      case 'berlangsung':
+      case 'terjadwal':
       case 'dikonfirmasi':
         return Pal.ok;
       case 'selesai':
@@ -1848,13 +1964,24 @@ class JadwalSayaPage extends StatelessWidget {
     QueryDocumentSnapshot<Map<String, dynamic>> doc,
   ) {
     final m = doc.data();
-    final status = (m['status'] ?? 'menunggu').toString();
+    final status = (m['status'] ?? 'menunggu').toString().toLowerCase();
     final warna = _warna(p, status);
     final tgl = m['tanggal'] is Timestamp
         ? _tglPanjang((m['tanggal'] as Timestamp).toDate())
         : '-';
+    final dokterNama = (m['dokterNama'] ?? 'Dokter').toString();
     final video = m['jenis'] == 'Video Call';
-    final bisaBatal = status == 'menunggu' || status == 'dikonfirmasi';
+    final berlangsung = status == 'berlangsung';
+    final bisaMasukRuang =
+        berlangsung ||
+        status == 'terjadwal' ||
+        status == 'dikonfirmasi' ||
+        status == 'selesai';
+    final bisaBatal =
+        status == 'menunggu' ||
+        status == 'pending' ||
+        status == 'terjadwal' ||
+        status == 'dikonfirmasi';
 
     return Container(
       padding: const EdgeInsets.all(16),
@@ -1935,29 +2062,130 @@ class JadwalSayaPage extends StatelessWidget {
               style: p.t(12, color: p.muted, h: 1.4),
             ),
           ],
-          if (bisaBatal) ...[
+          if (bisaMasukRuang || bisaBatal) ...[
             const SizedBox(height: 12),
-            Align(
-              alignment: Alignment.centerRight,
-              child: GestureDetector(
-                onTap: () => _batal(context, doc),
-                child: Container(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 16,
-                    vertical: 8,
-                  ),
-                  decoration: BoxDecoration(
-                    borderRadius: BorderRadius.circular(18),
-                    border: Border.all(
-                      color: Pal.danger.withValues(alpha: 0.6),
+            Row(
+              mainAxisAlignment: MainAxisAlignment.end,
+              children: [
+                if (bisaBatal)
+                  GestureDetector(
+                    onTap: () => _batal(context, doc),
+                    child: Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 14,
+                        vertical: 9,
+                      ),
+                      decoration: BoxDecoration(
+                        borderRadius: BorderRadius.circular(18),
+                        border: Border.all(
+                          color: Pal.danger.withValues(alpha: 0.6),
+                        ),
+                      ),
+                      child: Text(
+                        'Batalkan',
+                        style: p.t(12, w: FontWeight.w700, color: Pal.danger),
+                      ),
                     ),
                   ),
-                  child: Text(
-                    'Batalkan',
-                    style: p.t(12, w: FontWeight.w700, color: Pal.danger),
+                if (bisaMasukRuang) ...[
+                  if (bisaBatal) const SizedBox(width: 8),
+                  if (berlangsung) ...[
+                    GestureDetector(
+                      onTap: () => Get.to(
+                        () => VideoCallPage(
+                          konsultasiId: doc.id,
+                          namaLawan: dokterNama,
+                        ),
+                      ),
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 12,
+                          vertical: 9,
+                        ),
+                        decoration: BoxDecoration(
+                          color: p.soft,
+                          borderRadius: BorderRadius.circular(18),
+                        ),
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Icon(
+                              Icons.videocam_rounded,
+                              size: 16,
+                              color: p.accent,
+                            ),
+                            const SizedBox(width: 5),
+                            Text(
+                              'Video',
+                              style: p.t(
+                                12,
+                                w: FontWeight.w800,
+                                color: p.accent,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                  ],
+                  Expanded(
+                    flex: bisaBatal ? 1 : 0,
+                    child: GestureDetector(
+                      onTap: () => Get.to(
+                        () => KonsultasiRoomPage(
+                          konsultasiId: doc.id,
+                          isDokter: false,
+                        ),
+                      ),
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 16,
+                          vertical: 10,
+                        ),
+                        decoration: BoxDecoration(
+                          gradient: LinearGradient(
+                            colors: berlangsung
+                                ? const [Color(0xFF15803D), Color(0xFF16A34A)]
+                                : Pal.gradient,
+                          ),
+                          borderRadius: BorderRadius.circular(18),
+                        ),
+                        child: Row(
+                          mainAxisAlignment: MainAxisAlignment.center,
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Icon(
+                              status == 'selesai'
+                                  ? Icons.history_rounded
+                                  : Icons.chat_bubble_outline_rounded,
+                              size: 15,
+                              color: Colors.white,
+                            ),
+                            const SizedBox(width: 6),
+                            Flexible(
+                              child: Text(
+                                status == 'selesai'
+                                    ? 'Riwayat Chat'
+                                    : berlangsung
+                                    ? 'Masuk Ruang Chat'
+                                    : 'Ruang Konsultasi',
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: p.t(
+                                  12,
+                                  w: FontWeight.w800,
+                                  color: Colors.white,
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
                   ),
-                ),
-              ),
+                ],
+              ],
             ),
           ],
         ],

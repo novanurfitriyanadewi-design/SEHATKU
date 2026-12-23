@@ -53,11 +53,11 @@ class _DokterProfilPageState extends State<DokterProfilPage> {
       FirebaseFirestore.instance.collection('users').doc(uid);
 
   TextStyle _text(
-      double size, {
-        FontWeight weight = FontWeight.normal,
-        Color color = const Color(0xFF26364A),
-        double? ls,
-      }) {
+    double size, {
+    FontWeight weight = FontWeight.normal,
+    Color color = const Color(0xFF26364A),
+    double? ls,
+  }) {
     return GoogleFonts.poppins(
       fontSize: size,
       fontWeight: weight,
@@ -123,7 +123,8 @@ class _DokterProfilPageState extends State<DokterProfilPage> {
       return 'Belum diatur';
     }
 
-    final contiguous = activeDays.length > 1 &&
+    final contiguous =
+        activeDays.length > 1 &&
         activeDays.last - activeDays.first == activeDays.length - 1;
 
     final dayText = activeDays.length == 1
@@ -150,9 +151,9 @@ class _DokterProfilPageState extends State<DokterProfilPage> {
 
   /// Rata-rata dari ulasan; jika belum ada, pakai field rating dokter.
   String _ratingText(
-      Map<String, dynamic> doctor,
-      List<Map<String, dynamic>> reviews,
-      ) {
+    Map<String, dynamic> doctor,
+    List<Map<String, dynamic>> reviews,
+  ) {
     final ratings = reviews
         .map((r) => r['rating'])
         .whereType<num>()
@@ -160,8 +161,9 @@ class _DokterProfilPageState extends State<DokterProfilPage> {
         .toList();
 
     if (ratings.isNotEmpty) {
-      return (ratings.reduce((a, b) => a + b) / ratings.length)
-          .toStringAsFixed(1);
+      return (ratings.reduce((a, b) => a + b) / ratings.length).toStringAsFixed(
+        1,
+      );
     }
 
     final r = doctor['rating'];
@@ -192,10 +194,9 @@ class _DokterProfilPageState extends State<DokterProfilPage> {
 
     setState(() => _uploadingFoto = true);
     try {
-      await _doctorRef.set(
-        {'fotoUrl': media.toDataUri()},
-        SetOptions(merge: true),
-      );
+      await _doctorRef.set({
+        'fotoUrl': media.toDataUri(),
+      }, SetOptions(merge: true));
       if (mounted) {
         Get.snackbar(
           'Berhasil',
@@ -253,8 +254,10 @@ class _DokterProfilPageState extends State<DokterProfilPage> {
       context: context,
       builder: (context) => AlertDialog(
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
-        title: Text('Keluar dari akun?',
-            style: _text(15, weight: FontWeight.w700)),
+        title: Text(
+          'Keluar dari akun?',
+          style: _text(15, weight: FontWeight.w700),
+        ),
         content: Text(
           'Kamu perlu masuk lagi untuk membuka halaman dokter.',
           style: _text(12, color: Colors.grey.shade700),
@@ -266,8 +269,10 @@ class _DokterProfilPageState extends State<DokterProfilPage> {
           ),
           TextButton(
             onPressed: () => Navigator.pop(context, true),
-            child: Text('Keluar',
-                style: _text(12, weight: FontWeight.w700, color: danger)),
+            child: Text(
+              'Keluar',
+              style: _text(12, weight: FontWeight.w700, color: danger),
+            ),
           ),
         ],
       ),
@@ -329,10 +334,9 @@ class _DokterProfilPageState extends State<DokterProfilPage> {
             builder: (context, reviewSnap) {
               // Jika koleksi ulasan belum ada / tidak bisa dibaca,
               // halaman tetap tampil dengan ulasan kosong.
-              final reviews = (reviewSnap.data?.docs ?? [])
-                  .map((d) => d.data())
-                  .toList()
-                ..sort((a, b) => _reviewDate(b).compareTo(_reviewDate(a)));
+              final reviews =
+                  (reviewSnap.data?.docs ?? []).map((d) => d.data()).toList()
+                    ..sort((a, b) => _reviewDate(b).compareTo(_reviewDate(a)));
 
               return SingleChildScrollView(
                 child: Column(
@@ -372,8 +376,12 @@ class _DokterProfilPageState extends State<DokterProfilPage> {
       padding: const EdgeInsets.only(left: 6, bottom: 8),
       child: Text(
         title.toUpperCase(),
-        style: _text(10,
-            weight: FontWeight.w700, color: Colors.grey.shade500, ls: 0.8),
+        style: _text(
+          10,
+          weight: FontWeight.w700,
+          color: Colors.grey.shade500,
+          ls: 0.8,
+        ),
       ),
     );
   }
@@ -397,7 +405,7 @@ class _DokterProfilPageState extends State<DokterProfilPage> {
               shape: BoxShape.circle,
               boxShadow: [
                 BoxShadow(
-                  color: Colors.black.withOpacity(0.14),
+                  color: Colors.black.withValues(alpha: 0.14),
                   blurRadius: 16,
                   offset: const Offset(0, 5),
                 ),
@@ -422,17 +430,17 @@ class _DokterProfilPageState extends State<DokterProfilPage> {
             ),
             child: _uploadingFoto
                 ? const Padding(
-              padding: EdgeInsets.all(6),
-              child: CircularProgressIndicator(
-                strokeWidth: 2,
-                color: Colors.white,
-              ),
-            )
+                    padding: EdgeInsets.all(6),
+                    child: CircularProgressIndicator(
+                      strokeWidth: 2,
+                      color: Colors.white,
+                    ),
+                  )
                 : const Icon(
-              Icons.camera_alt_rounded,
-              size: 14,
-              color: Colors.white,
-            ),
+                    Icons.camera_alt_rounded,
+                    size: 14,
+                    color: Colors.white,
+                  ),
           ),
         ],
       ),
@@ -445,7 +453,7 @@ class _DokterProfilPageState extends State<DokterProfilPage> {
       height: size,
       decoration: BoxDecoration(
         shape: BoxShape.circle,
-        color: Colors.white.withOpacity(opacity),
+        color: Colors.white.withValues(alpha: opacity),
       ),
     );
   }
@@ -455,9 +463,9 @@ class _DokterProfilPageState extends State<DokterProfilPage> {
   // =========================
 
   Widget _buildHero(
-      Map<String, dynamic> doctor,
-      List<Map<String, dynamic>> reviews,
-      ) {
+    Map<String, dynamic> doctor,
+    List<Map<String, dynamic>> reviews,
+  ) {
     final photo = (doctor['fotoUrl'] ?? '').toString();
     final verified =
         doctor['terverifikasi'] == true || doctor['status'] == 'active';
@@ -494,8 +502,11 @@ class _DokterProfilPageState extends State<DokterProfilPage> {
                       Text(
                         _doctorName(doctor),
                         textAlign: TextAlign.center,
-                        style: _text(20,
-                            weight: FontWeight.w700, color: Colors.white),
+                        style: _text(
+                          20,
+                          weight: FontWeight.w700,
+                          color: Colors.white,
+                        ),
                       ),
                       const SizedBox(height: 10),
                       Wrap(
@@ -505,9 +516,9 @@ class _DokterProfilPageState extends State<DokterProfilPage> {
                         children: [
                           _heroChip(
                             icon: Icons.medical_services_outlined,
-                            label:
-                            (doctor['spesialis'] ?? 'Dokter Umum').toString(),
-                            background: Colors.white.withOpacity(0.18),
+                            label: (doctor['spesialis'] ?? 'Dokter Umum')
+                                .toString(),
+                            background: Colors.white.withValues(alpha: 0.18),
                             foreground: Colors.white,
                           ),
                           if (verified)
@@ -528,15 +539,18 @@ class _DokterProfilPageState extends State<DokterProfilPage> {
                 top: topInset + 12,
                 right: 16,
                 child: Material(
-                  color: Colors.white.withOpacity(0.18),
+                  color: Colors.white.withValues(alpha: 0.18),
                   shape: const CircleBorder(),
                   child: InkWell(
                     customBorder: const CircleBorder(),
                     onTap: () => _openEdit(doctor),
                     child: const Padding(
                       padding: EdgeInsets.all(10),
-                      child: Icon(Icons.edit_outlined,
-                          size: 18, color: Colors.white),
+                      child: Icon(
+                        Icons.edit_outlined,
+                        size: 18,
+                        color: Colors.white,
+                      ),
                     ),
                   ),
                 ),
@@ -610,8 +624,10 @@ class _DokterProfilPageState extends State<DokterProfilPage> {
               Icon(icon, size: 16, color: orange),
               const SizedBox(width: 3),
             ],
-            Text(value,
-                style: _text(15, weight: FontWeight.w700, color: primary)),
+            Text(
+              value,
+              style: _text(15, weight: FontWeight.w700, color: primary),
+            ),
           ],
         ),
         const SizedBox(height: 2),
@@ -660,7 +676,7 @@ class _DokterProfilPageState extends State<DokterProfilPage> {
               trailing: Switch(
                 value: notifOn,
                 onChanged: _setNotification,
-                activeColor: Colors.white,
+                activeThumbColor: Colors.white,
                 activeTrackColor: primary,
                 inactiveThumbColor: Colors.white,
                 inactiveTrackColor: const Color(0xFFD5DEEA),
@@ -692,7 +708,7 @@ class _DokterProfilPageState extends State<DokterProfilPage> {
               width: 42,
               height: 42,
               decoration: BoxDecoration(
-                color: color.withOpacity(0.12),
+                color: color.withValues(alpha: 0.12),
                 borderRadius: BorderRadius.circular(14),
               ),
               child: Icon(icon, size: 20, color: color),
@@ -704,9 +720,11 @@ class _DokterProfilPageState extends State<DokterProfilPage> {
                 children: [
                   Text(
                     title,
-                    style: _text(12.5,
-                        weight: FontWeight.w700,
-                        color: titleColor ?? const Color(0xFF26364A)),
+                    style: _text(
+                      12.5,
+                      weight: FontWeight.w700,
+                      color: titleColor ?? const Color(0xFF26364A),
+                    ),
                   ),
                   if (subtitle != null) ...[
                     const SizedBox(height: 1),
@@ -723,8 +741,11 @@ class _DokterProfilPageState extends State<DokterProfilPage> {
             if (trailing != null)
               trailing
             else if (showChevron)
-              Icon(Icons.chevron_right_rounded,
-                  size: 22, color: Colors.grey.shade400),
+              Icon(
+                Icons.chevron_right_rounded,
+                size: 22,
+                color: Colors.grey.shade400,
+              ),
           ],
         ),
       ),
@@ -735,7 +756,7 @@ class _DokterProfilPageState extends State<DokterProfilPage> {
     height: 1,
     indent: 70,
     endIndent: 14,
-    color: border.withOpacity(0.9),
+    color: border.withValues(alpha: 0.9),
   );
 
   // =========================
@@ -743,9 +764,9 @@ class _DokterProfilPageState extends State<DokterProfilPage> {
   // =========================
 
   Widget _buildReviewCard(
-      Map<String, dynamic> doctor,
-      List<Map<String, dynamic>> reviews,
-      ) {
+    Map<String, dynamic> doctor,
+    List<Map<String, dynamic>> reviews,
+  ) {
     return Container(
       width: double.infinity,
       padding: const EdgeInsets.all(16),
@@ -758,8 +779,10 @@ class _DokterProfilPageState extends State<DokterProfilPage> {
             children: [
               Text('Ulasan pasien', style: _text(13, weight: FontWeight.w700)),
               Container(
-                padding:
-                const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 10,
+                  vertical: 4,
+                ),
                 decoration: BoxDecoration(
                   color: primarySoft,
                   borderRadius: BorderRadius.circular(20),
@@ -785,8 +808,11 @@ class _DokterProfilPageState extends State<DokterProfilPage> {
               child: Center(
                 child: Column(
                   children: [
-                    Icon(Icons.rate_review_outlined,
-                        size: 30, color: Colors.grey.shade400),
+                    Icon(
+                      Icons.rate_review_outlined,
+                      size: 30,
+                      color: Colors.grey.shade400,
+                    ),
                     const SizedBox(height: 6),
                     Text(
                       'Belum ada ulasan dari pasien.',
@@ -804,8 +830,8 @@ class _DokterProfilPageState extends State<DokterProfilPage> {
   }
 
   Widget _reviewItem(Map<String, dynamic> review) {
-    final name =
-    (review['pasienNama'] ?? review['namaPasien'] ?? 'Pasien').toString();
+    final name = (review['pasienNama'] ?? review['namaPasien'] ?? 'Pasien')
+        .toString();
     final comment = (review['komentar'] ?? review['ulasan'] ?? '').toString();
     final rating = review['rating'];
     final stars = rating is num ? rating.round().clamp(0, 5) : 0;
@@ -827,9 +853,10 @@ class _DokterProfilPageState extends State<DokterProfilPage> {
               CircleAvatar(
                 radius: 16,
                 backgroundColor: primarySoft,
-                child: Text(initial,
-                    style:
-                    _text(12, weight: FontWeight.w700, color: primary)),
+                child: Text(
+                  initial,
+                  style: _text(12, weight: FontWeight.w700, color: primary),
+                ),
               ),
               const SizedBox(width: 10),
               Expanded(
@@ -841,7 +868,7 @@ class _DokterProfilPageState extends State<DokterProfilPage> {
                       Row(
                         children: List.generate(
                           5,
-                              (i) => Icon(
+                          (i) => Icon(
                             i < stars
                                 ? Icons.star_rounded
                                 : Icons.star_border_rounded,
@@ -918,7 +945,7 @@ class _DokterProfilPageState extends State<DokterProfilPage> {
       border: Border.all(color: border),
       boxShadow: [
         BoxShadow(
-          color: const Color(0xFF1765C0).withOpacity(0.06),
+          color: const Color(0xFF1765C0).withValues(alpha: 0.06),
           blurRadius: 18,
           offset: const Offset(0, 6),
         ),
@@ -960,7 +987,10 @@ class _EditProfileSheetState extends State<_EditProfileSheet> {
     _nama = TextEditingController(text: (d['nama'] ?? '').toString());
     _spesialis = TextEditingController(text: (d['spesialis'] ?? '').toString());
     _pengalaman = TextEditingController(
-      text: (d['pengalaman'] ?? '').toString().replaceAll(RegExp(r'[^0-9]'), ''),
+      text: (d['pengalaman'] ?? '').toString().replaceAll(
+        RegExp(r'[^0-9]'),
+        '',
+      ),
     );
     _tentang = TextEditingController(text: (d['tentang'] ?? '').toString());
   }
@@ -975,10 +1005,10 @@ class _EditProfileSheetState extends State<_EditProfileSheet> {
   }
 
   TextStyle _text(
-      double size, {
-        FontWeight weight = FontWeight.normal,
-        Color color = const Color(0xFF26364A),
-      }) {
+    double size, {
+    FontWeight weight = FontWeight.normal,
+    Color color = const Color(0xFF26364A),
+  }) {
     return GoogleFonts.poppins(
       fontSize: size,
       fontWeight: weight,
@@ -1104,7 +1134,7 @@ class _EditProfileSheetState extends State<_EditProfileSheet> {
                 style: ElevatedButton.styleFrom(
                   backgroundColor: primary,
                   foregroundColor: Colors.white,
-                  disabledBackgroundColor: primary.withOpacity(0.6),
+                  disabledBackgroundColor: primary.withValues(alpha: 0.6),
                   elevation: 0,
                   shape: RoundedRectangleBorder(
                     borderRadius: BorderRadius.circular(25),
@@ -1112,18 +1142,21 @@ class _EditProfileSheetState extends State<_EditProfileSheet> {
                 ),
                 child: _saving
                     ? const SizedBox(
-                  width: 20,
-                  height: 20,
-                  child: CircularProgressIndicator(
-                    strokeWidth: 2,
-                    color: Colors.white,
-                  ),
-                )
+                        width: 20,
+                        height: 20,
+                        child: CircularProgressIndicator(
+                          strokeWidth: 2,
+                          color: Colors.white,
+                        ),
+                      )
                     : Text(
-                  'Simpan Perubahan',
-                  style: _text(12,
-                      weight: FontWeight.w700, color: Colors.white),
-                ),
+                        'Simpan Perubahan',
+                        style: _text(
+                          12,
+                          weight: FontWeight.w700,
+                          color: Colors.white,
+                        ),
+                      ),
               ),
             ),
           ],

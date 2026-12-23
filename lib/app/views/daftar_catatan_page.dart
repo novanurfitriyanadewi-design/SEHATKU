@@ -8,8 +8,17 @@ import '../theme/app_colors.dart';
 import '../utils/validators.dart';
 
 /// Halaman `/catatan` yang dilindungi oleh [AuthMiddleware].
-class DaftarCatatanPage extends GetView<NotesController> {
+class DaftarCatatanPage extends StatefulWidget {
   const DaftarCatatanPage({super.key});
+
+  @override
+  State<DaftarCatatanPage> createState() => _DaftarCatatanPageState();
+}
+
+class _DaftarCatatanPageState extends State<DaftarCatatanPage> {
+  bool _modeLokal = false;
+
+  NotesController get controller => Get.find<NotesController>();
 
   @override
   Widget build(BuildContext context) {
@@ -43,78 +52,49 @@ class DaftarCatatanPage extends GetView<NotesController> {
         ],
       ),
       body: Obx(() {
-        if (controller.isLoading.value && controller.notes.isEmpty) {
+        if (!_modeLokal &&
+            controller.isLoading.value &&
+            controller.notes.isEmpty) {
+          return const Center(child: CircularProgressIndicator());
+        }
+        if (_modeLokal &&
+            controller.isLocalLoading.value &&
+            controller.daftarCatatan.isEmpty) {
           return const Center(child: CircularProgressIndicator());
         }
 
         return RefreshIndicator(
-          onRefresh: controller.fetchNotes,
+          onRefresh: _modeLokal
+              ? controller.muatCatatan
+              : controller.fetchNotes,
           child: ListView(
             padding: const EdgeInsets.all(16),
             children: [
               _SessionCard(auth: auth),
               const SizedBox(height: 12),
-              if (controller.errorMessage.value != null)
-                Card(
-                  color: Theme.of(context).colorScheme.errorContainer,
-                  child: ListTile(
-                    leading: const Icon(Icons.cloud_off_outlined),
-                    title: const Text('Gagal memuat catatan dari REST API'),
-                    subtitle: Text(controller.errorMessage.value!),
-                    trailing: TextButton(
-                      onPressed: controller.fetchNotes,
-                      child: const Text('Coba Lagi'),
-                    ),
+              SegmentedButton<bool>(
+                segments: const [
+                  ButtonSegment<bool>(
+                    value: false,
+                    icon: Icon(Icons.cloud_outlined),
+                    label: Text('REST API'),
                   ),
-                ),
-              if (controller.notes.isEmpty &&
-                  controller.errorMessage.value == null)
-                const Padding(
-                  padding: EdgeInsets.symmetric(vertical: 48),
-                  child: Column(
-                    children: [
-                      Icon(
-                        Icons.note_alt_outlined,
-                        size: 54,
-                        color: AppColors.lightBlue,
-                      ),
-                      SizedBox(height: 12),
-                      Text(
-                        'Belum ada catatan.',
-                        style: TextStyle(
-                          fontSize: 16,
-                          fontWeight: FontWeight.w600,
-                        ),
-                      ),
-                      SizedBox(height: 4),
-                      Text(
-                        'Ketuk tombol + untuk menambah catatan baru.',
-                        style: TextStyle(color: AppColors.secondary),
-                      ),
-                    ],
+                  ButtonSegment<bool>(
+                    value: true,
+                    icon: Icon(Icons.storage_outlined),
+                    label: Text('Lokal (SQLite)'),
                   ),
-                )
+                ],
+                selected: {_modeLokal},
+                onSelectionChanged: (sel) {
+                  setState(() => _modeLokal = sel.first);
+                },
+              ),
+              const SizedBox(height: 12),
+              if (_modeLokal)
+                ..._buildLocalList(context)
               else
-                ...controller.notes.map(
-                      (note) => Card(
-                    margin: const EdgeInsets.only(bottom: 10),
-                    child: ListTile(
-                      leading: const CircleAvatar(
-                        backgroundColor: Color(0x1F2864CC),
-                        child: Icon(Icons.note, color: AppColors.primary),
-                      ),
-                      title: Text(
-                        note.title.isEmpty ? 'Tanpa Judul' : note.title,
-                        style: const TextStyle(fontWeight: FontWeight.bold),
-                      ),
-                      subtitle: Text(note.content),
-                      trailing: IconButton(
-                        icon: const Icon(Icons.delete_outline),
-                        onPressed: () => controller.deleteNote(note.id),
-                      ),
-                    ),
-                  ),
-                ),
+                ..._buildRemoteList(context),
             ],
           ),
         );
@@ -127,6 +107,142 @@ class DaftarCatatanPage extends GetView<NotesController> {
         label: const Text('Tambah Catatan'),
       ),
     );
+  }
+
+  List<Widget> _buildRemoteList(BuildContext context) {
+    return [
+      if (controller.errorMessage.value != null)
+        Card(
+          color: Theme.of(context).colorScheme.errorContainer,
+          child: ListTile(
+            leading: const Icon(Icons.cloud_off_outlined),
+            title: const Text('Gagal memuat catatan dari REST API'),
+            subtitle: Text(controller.errorMessage.value!),
+            trailing: TextButton(
+              onPressed: controller.fetchNotes,
+              child: const Text('Coba Lagi'),
+            ),
+          ),
+        ),
+      if (controller.notes.isEmpty && controller.errorMessage.value == null)
+        const Padding(
+          padding: EdgeInsets.symmetric(vertical: 48),
+          child: Column(
+            children: [
+              Icon(
+                Icons.note_alt_outlined,
+                size: 54,
+                color: AppColors.lightBlue,
+              ),
+              SizedBox(height: 12),
+              Text(
+                'Belum ada catatan.',
+                style: TextStyle(
+                  fontSize: 16,
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+              SizedBox(height: 4),
+              Text(
+                'Ketuk tombol + untuk menambah catatan baru.',
+                style: TextStyle(color: AppColors.secondary),
+              ),
+            ],
+          ),
+        )
+      else
+        ...controller.notes.map(
+          (note) => Card(
+            margin: const EdgeInsets.only(bottom: 10),
+            child: ListTile(
+              leading: const CircleAvatar(
+                backgroundColor: Color(0x1F2864CC),
+                child: Icon(Icons.note, color: AppColors.primary),
+              ),
+              title: Text(
+                note.title.isEmpty ? 'Tanpa Judul' : note.title,
+                style: const TextStyle(fontWeight: FontWeight.bold),
+              ),
+              subtitle: Text(note.content),
+              trailing: IconButton(
+                icon: const Icon(Icons.delete_outline),
+                onPressed: () => controller.deleteNote(note.id),
+              ),
+            ),
+          ),
+        ),
+    ];
+  }
+
+  List<Widget> _buildLocalList(BuildContext context) {
+    return [
+      if (controller.localError.value != null)
+        Card(
+          color: Theme.of(context).colorScheme.errorContainer,
+          child: ListTile(
+            leading: const Icon(Icons.error_outline),
+            title: const Text('Gagal memuat catatan lokal'),
+            subtitle: Text(controller.localError.value!),
+            trailing: TextButton(
+              onPressed: controller.muatCatatan,
+              child: const Text('Coba Lagi'),
+            ),
+          ),
+        ),
+      if (controller.daftarCatatan.isEmpty &&
+          controller.localError.value == null)
+        const Padding(
+          padding: EdgeInsets.symmetric(vertical: 48),
+          child: Column(
+            children: [
+              Icon(
+                Icons.storage_rounded,
+                size: 54,
+                color: AppColors.lightBlue,
+              ),
+              SizedBox(height: 12),
+              Text(
+                'Belum ada catatan lokal.',
+                style: TextStyle(
+                  fontSize: 16,
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+              SizedBox(height: 4),
+              Text(
+                'Ketuk tombol + untuk menyimpan ke database lokal.',
+                style: TextStyle(color: AppColors.secondary),
+              ),
+            ],
+          ),
+        )
+      else
+        ...controller.daftarCatatan.map((row) {
+          final id = (row['id'] as num?)?.toInt();
+          final judul = (row['judul'] ?? '').toString();
+          final isi = (row['isi'] ?? '').toString();
+          return Card(
+            margin: const EdgeInsets.only(bottom: 10),
+            child: ListTile(
+              leading: const CircleAvatar(
+                backgroundColor: Color(0x1F2864CC),
+                child: Icon(Icons.note, color: AppColors.primary),
+              ),
+              title: Text(
+                judul.isEmpty ? 'Tanpa Judul' : judul,
+                style: const TextStyle(fontWeight: FontWeight.bold),
+              ),
+              subtitle: Text(isi),
+              trailing: id == null
+                  ? null
+                  : IconButton(
+                      icon: const Icon(Icons.delete_outline),
+                      onPressed: () => controller.hapusCatatan(id),
+                    ),
+            ),
+          );
+        }),
+    ];
   }
 
   void _showAddNoteDialog(BuildContext context) {
@@ -177,10 +293,15 @@ class DaftarCatatanPage extends GetView<NotesController> {
                   ? null
                   : () async {
                 if (!(formKey.currentState?.validate() ?? false)) return;
-                final ok = await controller.addNote(
-                  title: titleController.text,
-                  content: contentController.text,
-                );
+                final ok = _modeLokal
+                    ? await controller.tambahCatatan(
+                        titleController.text,
+                        contentController.text,
+                      )
+                    : await controller.addNote(
+                        title: titleController.text,
+                        content: contentController.text,
+                      );
                 if (ok && dialogContext.mounted) {
                   Navigator.pop(dialogContext);
                 }

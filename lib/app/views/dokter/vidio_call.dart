@@ -1,20 +1,23 @@
-
 import 'dart:async';
 
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
 import 'package:flutter_webrtc/flutter_webrtc.dart' as webrtc;
-import 'package:get/get.dart';
 
-/// Halaman video call di dalam aplikasi Sehatku.
+import '../../controllers/izin_service.dart';
+
+/// Halaman video call di dalam aplikasi SehatKu (dipakai dokter & pasien).
 class VideoCallPage extends StatefulWidget {
   const VideoCallPage({
     super.key,
     required this.konsultasiId,
+    this.namaLawan = 'Konsultasi Video',
   });
 
   final String konsultasiId;
+  final String namaLawan;
 
   @override
   State<VideoCallPage> createState() => _VideoCallPageState();
@@ -25,18 +28,23 @@ class _VideoCallPageState extends State<VideoCallPage> {
   final _lawan = webrtc.RTCVideoRenderer();
 
   late final DocumentReference<Map<String, dynamic>> _call =
-  FirebaseFirestore.instance.doc(
+      FirebaseFirestore.instance.doc(
     'konsultasi/${widget.konsultasiId}/call/aktif',
   );
 
   webrtc.RTCPeerConnection? _pc;
   webrtc.MediaStream? _stream;
   StreamSubscription<DocumentSnapshot<Map<String, dynamic>>>? _sub;
+  Timer? _timer;
 
   bool _mic = true;
   bool _kamera = true;
   bool _selesai = false;
   bool _memuat = true;
+  bool _terhubung = false;
+  int _detik = 0;
+  String _statusTeks = 'Menyiapkan kamera & mikrofon...';
+  String? _errorPesan;
 
   @override
   void initState() {
@@ -46,30 +54,44 @@ class _VideoCallPageState extends State<VideoCallPage> {
 
   Future<void> _mulai() async {
     try {
-      // Inisialisasi renderer kamera.
       await _lokal.initialize();
       await _lawan.initialize();
 
-      // Pastikan pengguna sudah login.
       final user = FirebaseAuth.instance.currentUser;
-
-      debugPrint('UID LOGIN: ${user?.uid}');
-      debugPrint('ID KONSULTASI: ${widget.konsultasiId}');
-
       if (user == null) {
         throw Exception('Silakan login terlebih dahulu.');
       }
 
-      // Mengakses kamera dan mikrofon.
+      if (!kIsWeb) {
+        final izinKamera = await IzinService.cekKamera();
+        if (!izinKamera.ok) {
+          throw Exception(izinKamera.pesan ?? 'Izin kamera ditolak.');
+        }
+        final izinMic = await IzinService.cekMikrofon();
+        if (!izinMic.ok) {
+          throw Exception(izinMic.pesan ?? 'Izin mikrofon ditolak.');
+        }
+      }
+
+      if (mounted) {
+        setState(() => _statusTeks = 'Mengaktifkan kamera & mikrofon...');
+      }
+
       final mediaDevices = webrtc.navigator.mediaDevices;
-
-      final stream = await mediaDevices.getUserMedia({
-        'audio': true,
-        'video': {
-          'facingMode': 'user',
-        },
-      });
-
+      webrtc.MediaStream stream;
+      try {
+        stream = await mediaDevices.getUserMedia({
+          'audio': true,
+          'video': {'facingMode': 'user'},
+        });
+      } catch (_) {
+        // Fallback ke audio-only jika kamera tidak tersedia di perangkat/PC.
+        stream = await mediaDevices.getUserMedia({
+          'audio': true,
+          'video': false,
+        });
+        _kamera = false;
+      }
 
       if (_selesai) {
         for (final track in stream.getTracks()) {
@@ -80,51 +102,54 @@ class _VideoCallPageState extends State<VideoCallPage> {
 
       _stream = stream;
       _lokal.srcObject = stream;
+      if (mounted) {
+        setState(() => _statusTeks = 'Menghubungkan panggilan...');
+      }
 
-      // Membuat koneksi WebRTC.
       final pc = await webrtc.createPeerConnection({
         'iceServers': [
-          {
-            'urls': 'stun:stun.l.google.com:19302',
-          },
+          {'urls': 'stun:stun.l.google.com:19302'},
+          {'urls': 'stun:stun1.l.google.com:19302'},
         ],
         'sdpSemantics': 'unified-plan',
       });
 
       _pc = pc;
 
-      // Menerima video dan audio dari lawan bicara.
       pc.onTrack = (event) {
-        if (mounted && event.streams.isNotEmpty) {
+        if (!mounted || _selesai) return;
+        if (event.streams.isNotEmpty) {
           setState(() {
             _lawan.srcObject = event.streams.first;
+            _tandaiTerhubung();
           });
         }
       };
 
-      // Mengirim kamera dan mikrofon lokal.
+      pc.onConnectionState = (state) {
+        if (!mounted || _selesai) return;
+        final nama = state.name.toLowerCase();
+        if (nama.contains('connected')) {
+          setState(() => _tandaiTerhubung());
+        } else if (nama.contains('failed') || nama.contains('disconnected')) {
+          setState(() => _statusTeks = 'Koneksi terganggu...');
+        }
+      };
+
       for (final track in stream.getTracks()) {
         await pc.addTrack(track, stream);
       }
 
-      // Mengecek data panggilan di Firestore.
-      debugPrint('1. Mulai membaca dokumen call');
-
       final snapshot = await _call.get();
-
-      debugPrint('2. Berhasil membaca dokumen call');
-
       final data = snapshot.data();
 
-      final menjawab =
-          data != null &&
-              data['callerId'] != user.uid &&
-              data['offer'] != null;
+      final adaOfferAktif = data != null &&
+          data['callerId'] != user.uid &&
+          data['offer'] != null &&
+          data['status'] == 'calling';
 
-      if (menjawab) {
-        // Pihak penerima menerima offer.
-        final offer = data['offer'] as Map<String, dynamic>;
-
+      if (adaOfferAktif) {
+        final offer = Map<String, dynamic>.from(data['offer'] as Map);
         await pc.setRemoteDescription(
           webrtc.RTCSessionDescription(
             offer['sdp'] as String,
@@ -132,48 +157,50 @@ class _VideoCallPageState extends State<VideoCallPage> {
           ),
         );
 
-        // Membuat jawaban (answer).
         final answer = await pc.createAnswer();
         final answerSdp = await _sdp(pc, answer);
 
         await _call.update({
           'answer': answerSdp,
+          'calleeId': user.uid,
+          'status': 'connected',
+          'updatedAt': FieldValue.serverTimestamp(),
         });
       } else {
-        // Pihak pemanggil membuat offer.
         final offer = await pc.createOffer();
         final offerSdp = await _sdp(pc, offer);
-
-        debugPrint('3. Mulai membuat dokumen call');
 
         await _call.set({
           'callerId': user.uid,
           'offer': offerSdp,
           'answer': null,
           'status': 'calling',
+          'createdAt': FieldValue.serverTimestamp(),
+          'updatedAt': FieldValue.serverTimestamp(),
         });
-
-        debugPrint('4. Berhasil membuat dokumen call');
       }
 
-      var terjawab = menjawab;
+      var terjawab = adaOfferAktif;
+      if (mounted) {
+        setState(() {
+          _memuat = false;
+          _statusTeks = adaOfferAktif
+              ? 'Menghubungkan ke ${widget.namaLawan}...'
+              : 'Menunggu ${widget.namaLawan} bergabung...';
+        });
+      }
 
-      // Memantau perubahan data panggilan.
-      _sub = _call.snapshots().listen((snapshot) async {
+      _sub = _call.snapshots().listen((snap) async {
         if (_selesai) return;
-
-        final data = snapshot.data();
-
-        if (data == null) {
+        final d = snap.data();
+        if (d == null || d['status'] == 'ended') {
           _tutup();
           return;
         }
 
-        final answer = data['answer'];
-
-        if (!terjawab && answer != null) {
+        final answer = d['answer'];
+        if (!terjawab && answer is Map) {
           terjawab = true;
-
           try {
             await pc.setRemoteDescription(
               webrtc.RTCSessionDescription(
@@ -181,46 +208,43 @@ class _VideoCallPageState extends State<VideoCallPage> {
                 answer['type'] as String,
               ),
             );
-
             if (mounted) {
-              setState(() {});
+              setState(() => _tandaiTerhubung());
             }
           } catch (e) {
             debugPrint('Gagal menerima answer: $e');
           }
         }
       });
-
-      if (mounted) {
-        setState(() {
-          _memuat = false;
-        });
-      }
     } catch (e) {
       debugPrint('Video call error: $e');
-
       if (mounted && !_selesai) {
-        Get.snackbar(
-          'Video call gagal',
-          '$e',
-          snackPosition: SnackPosition.BOTTOM,
-        );
-
-        _tutup();
+        setState(() {
+          _memuat = false;
+          _errorPesan = e.toString().replaceFirst('Exception: ', '');
+        });
       }
     }
   }
 
-  // Mengumpulkan alamat jaringan ICE dan mengambil SDP.
+  void _tandaiTerhubung() {
+    _statusTeks = 'Terhubung';
+    if (_terhubung) return;
+    _terhubung = true;
+    _timer?.cancel();
+    _timer = Timer.periodic(const Duration(seconds: 1), (_) {
+      if (mounted && !_selesai) setState(() => _detik++);
+    });
+  }
+
   Future<Map<String, dynamic>> _sdp(
-      webrtc.RTCPeerConnection pc,
-      webrtc.RTCSessionDescription desc,
-      ) async {
+    webrtc.RTCPeerConnection pc,
+    webrtc.RTCSessionDescription desc,
+  ) async {
     final siap = Completer<void>();
 
     pc.onIceGatheringState = (state) {
-      if (state ==
-          webrtc.RTCIceGatheringState.RTCIceGatheringStateComplete &&
+      if (state == webrtc.RTCIceGatheringState.RTCIceGatheringStateComplete &&
           !siap.isCompleted) {
         siap.complete();
       }
@@ -229,38 +253,29 @@ class _VideoCallPageState extends State<VideoCallPage> {
     await pc.setLocalDescription(desc);
 
     try {
-      await siap.future.timeout(
-        const Duration(seconds: 5),
-      );
+      await siap.future.timeout(const Duration(seconds: 5));
     } on TimeoutException {
       debugPrint('ICE gathering timeout.');
     }
 
     final hasil = await pc.getLocalDescription();
-
     if (hasil == null || hasil.sdp == null) {
       throw Exception('SDP tidak berhasil dibuat.');
     }
 
-    return {
-      'sdp': hasil.sdp,
-      'type': hasil.type,
-    };
+    return {'sdp': hasil.sdp, 'type': hasil.type};
   }
 
-  // Menutup halaman video call.
   void _tutup() {
     if (!_selesai && mounted) {
+      _selesai = true;
       Navigator.of(context).pop();
     }
   }
 
-  // Mengakhiri panggilan.
   Future<void> _akhiriPanggilan() async {
     if (_selesai) return;
-
     _selesai = true;
-
     await _sub?.cancel();
 
     try {
@@ -274,35 +289,47 @@ class _VideoCallPageState extends State<VideoCallPage> {
     }
   }
 
+  Future<void> _gantiKamera() async {
+    final videoTracks = _stream?.getVideoTracks() ?? const [];
+    if (videoTracks.isEmpty) return;
+    try {
+      await webrtc.Helper.switchCamera(videoTracks.first);
+    } catch (e) {
+      debugPrint('Gagal ganti kamera: $e');
+    }
+  }
+
   @override
   void dispose() {
     _selesai = true;
-
+    _timer?.cancel();
     _sub?.cancel();
 
-    _stream?.getTracks().forEach((track) {
+    for (final track in _stream?.getTracks() ?? const <webrtc.MediaStreamTrack>[]) {
       track.stop();
-    });
+    }
 
     _pc?.close();
-
     _lokal.srcObject = null;
     _lawan.srcObject = null;
-
     _lokal.dispose();
     _lawan.dispose();
-
     super.dispose();
   }
 
-  // Tombol kontrol panggilan.
+  String get _durasi {
+    final m = (_detik ~/ 60).toString().padLeft(2, '0');
+    final s = (_detik % 60).toString().padLeft(2, '0');
+    return '$m:$s';
+  }
+
   Widget _tombol(
-      IconData icon,
-      VoidCallback onTap, {
-        Color warna = Colors.white24,
-      }) {
+    IconData icon,
+    VoidCallback onTap, {
+    Color warna = Colors.white24,
+  }) {
     return IconButton.filled(
-      iconSize: 28,
+      iconSize: 26,
       padding: const EdgeInsets.all(14),
       style: IconButton.styleFrom(
         backgroundColor: warna,
@@ -315,101 +342,192 @@ class _VideoCallPageState extends State<VideoCallPage> {
 
   @override
   Widget build(BuildContext context) {
+    final hasVideo = (_stream?.getVideoTracks().isNotEmpty ?? false) && _kamera;
+
     return Scaffold(
-      backgroundColor: Colors.black,
+      backgroundColor: const Color(0xFF0B1322),
       body: SafeArea(
         child: Stack(
           children: [
-            // Tampilan video lawan bicara.
             Positioned.fill(
-              child: _memuat || _lawan.srcObject == null
-                  ? const Center(
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    CircularProgressIndicator(
-                      color: Colors.white,
-                    ),
-                    SizedBox(height: 16),
-                    Text(
-                      'Menghubungkan panggilan...',
-                      style: TextStyle(
-                        color: Colors.white,
-                        fontSize: 16,
+              child: _errorPesan != null
+                  ? Center(
+                      child: Padding(
+                        padding: const EdgeInsets.all(24),
+                        child: Column(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            const Icon(
+                              Icons.videocam_off_rounded,
+                              color: Colors.redAccent,
+                              size: 52,
+                            ),
+                            const SizedBox(height: 14),
+                            const Text(
+                              'Video Call Tidak Dapat Dimulai',
+                              textAlign: TextAlign.center,
+                              style: TextStyle(
+                                color: Colors.white,
+                                fontSize: 17,
+                                fontWeight: FontWeight.w700,
+                              ),
+                            ),
+                            const SizedBox(height: 8),
+                            Text(
+                              _errorPesan!,
+                              textAlign: TextAlign.center,
+                              style: const TextStyle(
+                                color: Colors.white70,
+                                fontSize: 13,
+                              ),
+                            ),
+                            const SizedBox(height: 20),
+                            FilledButton(
+                              onPressed: _tutup,
+                              child: const Text('Kembali ke Ruang Chat'),
+                            ),
+                          ],
+                        ),
                       ),
-                    ),
-                  ],
-                ),
-              )
-                  : webrtc.RTCVideoView(
-                _lawan,
-                objectFit: webrtc
-                    .RTCVideoViewObjectFit
-                    .RTCVideoViewObjectFitCover,
-              ),
+                    )
+                  : _memuat || _lawan.srcObject == null
+                      ? Center(
+                          child: Column(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              const CircularProgressIndicator(
+                                color: Colors.white,
+                              ),
+                              const SizedBox(height: 16),
+                              Text(
+                                widget.namaLawan,
+                                style: const TextStyle(
+                                  color: Colors.white,
+                                  fontSize: 18,
+                                  fontWeight: FontWeight.w700,
+                                ),
+                              ),
+                              const SizedBox(height: 6),
+                              Text(
+                                _statusTeks,
+                                textAlign: TextAlign.center,
+                                style: const TextStyle(
+                                  color: Colors.white70,
+                                  fontSize: 14,
+                                ),
+                              ),
+                            ],
+                          ),
+                        )
+                      : webrtc.RTCVideoView(
+                          _lawan,
+                          objectFit: webrtc.RTCVideoViewObjectFit
+                              .RTCVideoViewObjectFitCover,
+                        ),
             ),
-
-            // Tampilan kamera sendiri.
-            if (_lokal.srcObject != null)
+            if (_errorPesan == null)
+              Positioned(
+                top: 16,
+                left: 16,
+                right: 150,
+                child: Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 14,
+                    vertical: 10,
+                  ),
+                  decoration: BoxDecoration(
+                    color: Colors.black54,
+                    borderRadius: BorderRadius.circular(16),
+                  ),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Text(
+                        widget.namaLawan,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(
+                          color: Colors.white,
+                          fontSize: 14,
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
+                      const SizedBox(height: 2),
+                      Text(
+                        _terhubung ? '$_statusTeks • $_durasi' : _statusTeks,
+                        style: const TextStyle(
+                          color: Colors.white70,
+                          fontSize: 11,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            if (_lokal.srcObject != null && hasVideo)
               Positioned(
                 top: 16,
                 right: 16,
-                width: 120,
-                height: 170,
+                width: 115,
+                height: 160,
                 child: ClipRRect(
-                  borderRadius: BorderRadius.circular(12),
-                  child: webrtc.RTCVideoView(
-                    _lokal,
-                    mirror: true,
+                  borderRadius: BorderRadius.circular(14),
+                  child: Container(
+                    decoration: BoxDecoration(
+                      border: Border.all(color: Colors.white38),
+                      borderRadius: BorderRadius.circular(14),
+                    ),
+                    child: webrtc.RTCVideoView(
+                      _lokal,
+                      mirror: true,
+                      objectFit: webrtc.RTCVideoViewObjectFit
+                          .RTCVideoViewObjectFitCover,
+                    ),
                   ),
                 ),
               ),
-
-            // Kontrol panggilan.
-            Positioned(
-              bottom: 24,
-              left: 0,
-              right: 0,
-              child: Row(
-                mainAxisAlignment: MainAxisAlignment.spaceEvenly,
-                children: [
-                  // Mikrofon.
-                  _tombol(
-                    _mic ? Icons.mic : Icons.mic_off,
-                        () {
-                      setState(() {
-                        _mic = !_mic;
-                      });
-
-                      _stream?.getAudioTracks().forEach((track) {
-                        track.enabled = _mic;
-                      });
-                    },
-                  ),
-
-                  // Akhiri panggilan.
-                  _tombol(
-                    Icons.call_end,
-                    _akhiriPanggilan,
-                    warna: Colors.red,
-                  ),
-
-                  // Kamera.
-                  _tombol(
-                    _kamera ? Icons.videocam : Icons.videocam_off,
-                        () {
-                      setState(() {
-                        _kamera = !_kamera;
-                      });
-
-                      _stream?.getVideoTracks().forEach((track) {
-                        track.enabled = _kamera;
-                      });
-                    },
-                  ),
-                ],
+            if (_errorPesan == null)
+              Positioned(
+                bottom: 24,
+                left: 0,
+                right: 0,
+                child: Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceEvenly,
+                  children: [
+                    _tombol(
+                      _mic ? Icons.mic : Icons.mic_off,
+                      () {
+                        setState(() => _mic = !_mic);
+                        for (final track
+                            in _stream?.getAudioTracks() ??
+                                const <webrtc.MediaStreamTrack>[]) {
+                          track.enabled = _mic;
+                        }
+                      },
+                    ),
+                    _tombol(
+                      _kamera ? Icons.videocam : Icons.videocam_off,
+                      () {
+                        setState(() => _kamera = !_kamera);
+                        for (final track
+                            in _stream?.getVideoTracks() ??
+                                const <webrtc.MediaStreamTrack>[]) {
+                          track.enabled = _kamera;
+                        }
+                      },
+                    ),
+                    if (!kIsWeb &&
+                        (_stream?.getVideoTracks().isNotEmpty ?? false))
+                      _tombol(Icons.cameraswitch_rounded, _gantiKamera),
+                    _tombol(
+                      Icons.call_end,
+                      _akhiriPanggilan,
+                      warna: Colors.red,
+                    ),
+                  ],
+                ),
               ),
-            ),
           ],
         ),
       ),
