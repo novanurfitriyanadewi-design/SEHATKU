@@ -34,6 +34,8 @@
     <string>SehatKu butuh kamera untuk foto hasil olahragamu.</string>
     <key>NSPhotoLibraryUsageDescription</key>
     <string>SehatKu butuh galeri untuk memilih foto hasil olahraga.</string>
+    <key>NSPhotoLibraryAddUsageDescription</key>
+    <string>SehatKu butuh izin menyimpan foto hasil olahraga ke galeri.</string>
 
     <key>UIApplicationSceneManifest</key>
     <dict>

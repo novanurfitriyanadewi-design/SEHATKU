@@ -451,10 +451,15 @@ class _DokterListPageState extends State<DokterListPage> {
               final q = _q.text.trim().toLowerCase();
               final list =
                   snap.data!.docs.map(DokterModel.fromDoc).where((d) {
-                    if (_filter != 'Semua' && d.spesialis != _filter)
+                    if (_filter != 'Semua' && d.spesialis != _filter) {
                       return false;
-                    if (_onlineSaja && d.online != true) return false;
-                    if (q.isEmpty) return true;
+                    }
+                    if (_onlineSaja && d.online != true) {
+                      return false;
+                    }
+                    if (q.isEmpty) {
+                      return true;
+                    }
                     return d.nama.toLowerCase().contains(q) ||
                         d.spesialis.toLowerCase().contains(q) ||
                         d.tempat.toLowerCase().contains(q);
