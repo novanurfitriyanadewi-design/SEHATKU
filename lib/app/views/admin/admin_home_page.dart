@@ -2,11 +2,13 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import 'package:google_fonts/google_fonts.dart';
+import 'package:sehatku/app/widgets/floating_nav_bar.dart';
 
 import '../../controllers/auth_controller.dart';
 import 'admin_dokter_page.dart';
 import 'admin_konsultasi_page.dart';
 import 'admin_pengguna_page.dart';
+import 'admin_profile_page.dart';
 
 // ====== Warna ======
 class _C {
@@ -22,11 +24,11 @@ class _C {
 
 /// Font Plus Jakarta Sans
 TextStyle _t(
-  double size, {
-  FontWeight w = FontWeight.w500,
-  Color color = _C.navy,
-  double? height,
-}) => GoogleFonts.plusJakartaSans(
+    double size, {
+      FontWeight w = FontWeight.w500,
+      Color color = _C.navy,
+      double? height,
+    }) => GoogleFonts.plusJakartaSans(
   fontSize: size,
   fontWeight: w,
   color: color,
@@ -48,9 +50,9 @@ class _AdminHomePageState extends State<AdminHomePage> {
   int _index = 0;
 
   late final Stream<QuerySnapshot<Map<String, dynamic>>> _usersStream =
-      FirebaseFirestore.instance.collection('users').snapshots();
+  FirebaseFirestore.instance.collection('users').snapshots();
   late final Stream<QuerySnapshot<Map<String, dynamic>>> _konsultasiStream =
-      FirebaseFirestore.instance.collection('konsultasi').snapshots();
+  FirebaseFirestore.instance.collection('konsultasi').snapshots();
 
   bool _isHariIni(Map<String, dynamic> data) {
     final raw = data['tanggal'] ?? data['jadwal'];
@@ -138,168 +140,179 @@ class _AdminHomePageState extends State<AdminHomePage> {
             : _index == 3
             ? const AdminKonsultasiPage()
             : _index == 4
-            ? const Center(child: Text('Halaman Profil'))
+            ? AdminProfilPage(onOpenDokter: () => setState(() => _index = 1))
             : StreamBuilder(
-                stream: _usersStream,
-                builder: (context, snap) {
-                  if (snap.hasError) {
-                    return Center(
-                      child: Text(
-                        'Gagal memuat data:\n${snap.error}',
-                        textAlign: TextAlign.center,
-                        style: _t(13, color: _C.grey),
-                      ),
-                    );
-                  }
-                  if (!snap.hasData) {
-                    return const Center(child: CircularProgressIndicator());
-                  }
+          stream: _usersStream,
+          builder: (context, snap) {
+            if (snap.hasError) {
+              return Center(
+                child: Text(
+                  'Gagal memuat data:\n${snap.error}',
+                  textAlign: TextAlign.center,
+                  style: _t(13, color: _C.grey),
+                ),
+              );
+            }
+            if (!snap.hasData) {
+              return const Center(child: CircularProgressIndicator());
+            }
 
-                  final docs = snap.data!.docs;
-                  int totalUsers = 0, activeUsers = 0;
-                  int totalDokter = 0, activeDokter = 0;
-                  final pending =
-                      <QueryDocumentSnapshot<Map<String, dynamic>>>[];
-                  for (final doc in docs) {
-                    final data = doc.data();
-                    final role = data['role']?.toString();
-                    final status = data['status']?.toString();
-                    if (role == 'user') {
-                      totalUsers++;
-                      if (status == 'active') activeUsers++;
-                    } else if (role == 'dokter') {
-                      totalDokter++;
-                      if (status == 'active') activeDokter++;
-                      if (status == 'pending') pending.add(doc);
-                    }
-                  }
+            final docs = snap.data!.docs;
+            int totalUsers = 0, activeUsers = 0;
+            int totalDokter = 0, activeDokter = 0;
+            final pending =
+            <QueryDocumentSnapshot<Map<String, dynamic>>>[];
+            for (final doc in docs) {
+              final data = doc.data();
+              final role = data['role']?.toString();
+              final status = data['status']?.toString();
+              if (role == 'user') {
+                totalUsers++;
+                if (status == 'active') activeUsers++;
+              } else if (role == 'dokter') {
+                totalDokter++;
+                if (status == 'active') activeDokter++;
+                if (status == 'pending') pending.add(doc);
+              }
+            }
 
-                  final sw = MediaQuery.of(context).size.width;
-                  final h = sw >= 1100 ? 32.0 : (sw >= 700 ? 24.0 : 16.0);
+            final sw = MediaQuery.of(context).size.width;
+            final h = sw >= 1100 ? 32.0 : (sw >= 700 ? 24.0 : 16.0);
 
-                  return Align(
-                    alignment: Alignment.topCenter,
-                    child: ConstrainedBox(
-                      constraints: const BoxConstraints(
-                        maxWidth: double.infinity,
-                      ),
-                      child: ListView(
-                        controller: _scroll,
-                        padding: EdgeInsets.fromLTRB(h, 14, h, 24),
-                        children: [
-                          _buildHeader(pending.length),
-                          const SizedBox(height: 16),
-                          _buildBanner(pending.length),
-                          const SizedBox(height: 22),
-                          _buildSectionTitle(
-                            'Ringkasan Dashboard',
-                            'Diperbarui hari ini',
+            return Align(
+              alignment: Alignment.topCenter,
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(
+                  maxWidth: double.infinity,
+                ),
+                child: ListView(
+                  controller: _scroll,
+                  padding: EdgeInsets.fromLTRB(h, 14, h, 24),
+                  children: [
+                    _buildHeader(pending.length),
+                    const SizedBox(height: 16),
+                    _buildBanner(pending.length),
+                    const SizedBox(height: 22),
+                    _buildSectionTitle(
+                      'Ringkasan Dashboard',
+                      'Diperbarui hari ini',
+                    ),
+                    const SizedBox(height: 12),
+                    StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
+                      stream: _konsultasiStream,
+                      builder: (context, kSnap) {
+                        final kDocs = kSnap.data?.docs ?? const [];
+                        final hariIni = kDocs.where((d) {
+                          final m = d.data();
+                          final status =
+                          (m['status'] ?? '').toString().toLowerCase();
+                          return status != 'dibatalkan' &&
+                              status != 'rejected' &&
+                              _isHariIni(m);
+                        }).length;
+
+                        return _buildStatGrid([
+                          _Stat(
+                            icon: Icons.people_alt_outlined,
+                            color: _C.blue,
+                            badge: 'Pengguna',
+                            value: '$totalUsers',
+                            label: 'Total Pengguna',
+                            caption: '$activeUsers akun aktif',
                           ),
-                          const SizedBox(height: 12),
-                          StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
-                            stream: _konsultasiStream,
-                            builder: (context, kSnap) {
-                              final kDocs = kSnap.data?.docs ?? const [];
-                              final hariIni = kDocs.where((d) {
-                                final m = d.data();
-                                final status =
-                                    (m['status'] ?? '').toString().toLowerCase();
-                                return status != 'dibatalkan' &&
-                                    status != 'rejected' &&
-                                    _isHariIni(m);
-                              }).length;
-
-                              return _buildStatGrid([
-                                _Stat(
-                                  icon: Icons.people_alt_outlined,
-                                  color: _C.blue,
-                                  badge: 'Pengguna',
-                                  value: '$totalUsers',
-                                  label: 'Total Pengguna',
-                                  caption: '$activeUsers akun aktif',
-                                ),
-                                _Stat(
-                                  icon: Icons.medical_services_outlined,
-                                  color: _C.teal,
-                                  badge: 'Terdaftar',
-                                  value: '$totalDokter',
-                                  label: 'Total Dokter',
-                                  caption: '$activeDokter dokter aktif',
-                                ),
-                                _Stat(
-                                  icon: Icons.assignment_late_outlined,
-                                  color: _C.orange,
-                                  badge: 'Pending',
-                                  value: '${pending.length}',
-                                  label: 'Menunggu Persetujuan',
-                                  caption: 'Perlu tinjauan STR',
-                                ),
-                                _Stat(
-                                  icon: Icons.calendar_month_outlined,
-                                  color: _C.blue,
-                                  badge: 'Hari ini',
-                                  value: '$hariIni',
-                                  label: 'Jadwal Konsultasi',
-                                  caption: hariIni == 0
-                                      ? 'Belum ada sesi'
-                                      : '${kDocs.length} total konsultasi',
-                                ),
-                              ]);
-                            },
+                          _Stat(
+                            icon: Icons.medical_services_outlined,
+                            color: _C.teal,
+                            badge: 'Terdaftar',
+                            value: '$totalDokter',
+                            label: 'Total Dokter',
+                            caption: '$activeDokter dokter aktif',
                           ),
-                          const SizedBox(height: 22),
-                          Container(
-                            key: _pendingKey,
-                            child: _buildSectionTitle(
-                              'Persetujuan Dokter',
-                              'Lihat Semua',
-                              subtitle: 'Pendaftaran tenaga medis baru',
-                              actionColor: _C.blue,
-                            ),
+                          _Stat(
+                            icon: Icons.assignment_late_outlined,
+                            color: _C.orange,
+                            badge: 'Pending',
+                            value: '${pending.length}',
+                            label: 'Menunggu Persetujuan',
+                            caption: 'Perlu tinjauan STR',
                           ),
-                          const SizedBox(height: 12),
-                          if (pending.isEmpty)
-                            Container(
-                              padding: const EdgeInsets.symmetric(vertical: 28),
-                              alignment: Alignment.center,
-                              decoration: _cardDecoration(),
-                              child: Text(
-                                'Tidak ada pendaftaran dokter yang pending.',
-                                style: _t(12.5, color: _C.grey),
-                              ),
-                            )
-                          else
-                            LayoutBuilder(
-                              builder: (context, c) {
-                                final cols = c.maxWidth >= 1100
-                                    ? 3
-                                    : (c.maxWidth >= 700 ? 2 : 1);
-                                final w = (c.maxWidth - 12 * (cols - 1)) / cols;
-                                return Wrap(
-                                  spacing: 12,
-                                  runSpacing: 12,
-                                  children: pending
-                                      .map(
-                                        (doc) => SizedBox(
-                                          width: w,
-                                          child: _buildDoctorCard(
-                                            doc.id,
-                                            doc.data(),
-                                          ),
-                                        ),
-                                      )
-                                      .toList(),
-                                );
-                              },
-                            ),
-                        ],
+                          _Stat(
+                            icon: Icons.calendar_month_outlined,
+                            color: _C.blue,
+                            badge: 'Hari ini',
+                            value: '$hariIni',
+                            label: 'Jadwal Konsultasi',
+                            caption: hariIni == 0
+                                ? 'Belum ada sesi'
+                                : '${kDocs.length} total konsultasi',
+                          ),
+                        ]);
+                      },
+                    ),
+                    const SizedBox(height: 22),
+                    Container(
+                      key: _pendingKey,
+                      child: _buildSectionTitle(
+                        'Persetujuan Dokter',
+                        'Lihat Semua',
+                        subtitle: 'Pendaftaran tenaga medis baru',
+                        actionColor: _C.blue,
                       ),
                     ),
-                  );
-                },
+                    const SizedBox(height: 12),
+                    if (pending.isEmpty)
+                      Container(
+                        padding: const EdgeInsets.symmetric(vertical: 28),
+                        alignment: Alignment.center,
+                        decoration: _cardDecoration(),
+                        child: Text(
+                          'Tidak ada pendaftaran dokter yang pending.',
+                          style: _t(12.5, color: _C.grey),
+                        ),
+                      )
+                    else
+                      LayoutBuilder(
+                        builder: (context, c) {
+                          final cols = c.maxWidth >= 1100
+                              ? 3
+                              : (c.maxWidth >= 700 ? 2 : 1);
+                          final w = (c.maxWidth - 12 * (cols - 1)) / cols;
+                          return Wrap(
+                            spacing: 12,
+                            runSpacing: 12,
+                            children: pending
+                                .map(
+                                  (doc) => SizedBox(
+                                width: w,
+                                child: _buildDoctorCard(
+                                  doc.id,
+                                  doc.data(),
+                                ),
+                              ),
+                            )
+                                .toList(),
+                          );
+                        },
+                      ),
+                  ],
+                ),
               ),
+            );
+          },
+        ),
       ),
-      bottomNavigationBar: _buildBottomNav(),
+      bottomNavigationBar: FloatingNavBar(
+        currentIndex: _index,
+        onTap: (i) => setState(() => _index = i),
+        activeColor: _C.blue,
+        items: const [
+          NavItem(Icons.dashboard_rounded, 'Dashboard'),
+          NavItem(Icons.medical_services_rounded, 'Dokter'),
+          NavItem(Icons.people_alt_rounded, 'Pengguna'),
+          NavItem(Icons.chat_bubble_rounded, 'Konsultasi'),
+          NavItem(Icons.person_rounded, 'Profil'),
+        ],
+      ),
     );
   }
 
@@ -335,7 +348,7 @@ class _AdminHomePageState extends State<AdminHomePage> {
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Obx(
-                () => Text(
+                    () => Text(
                   'Selamat Datang, ${_auth.userName.value ?? 'Admin'}',
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
@@ -539,11 +552,11 @@ class _AdminHomePageState extends State<AdminHomePage> {
 
   // ---------------- SECTION TITLE ----------------
   Widget _buildSectionTitle(
-    String title,
-    String action, {
-    String? subtitle,
-    Color actionColor = _C.grey,
-  }) {
+      String title,
+      String action, {
+        String? subtitle,
+        Color actionColor = _C.grey,
+      }) {
     return Row(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -668,14 +681,14 @@ class _AdminHomePageState extends State<AdminHomePage> {
                     : null,
                 child: (foto == null || foto.isEmpty)
                     ? Text(
-                        nama.replaceAll('dr. ', '').trim().isEmpty
-                            ? 'D'
-                            : nama
-                                  .replaceAll('dr. ', '')
-                                  .trim()[0]
-                                  .toUpperCase(),
-                        style: _t(17, w: FontWeight.w800, color: _C.blue),
-                      )
+                  nama.replaceAll('dr. ', '').trim().isEmpty
+                      ? 'D'
+                      : nama
+                      .replaceAll('dr. ', '')
+                      .trim()[0]
+                      .toUpperCase(),
+                  style: _t(17, w: FontWeight.w800, color: _C.blue),
+                )
                     : null,
               ),
               const SizedBox(width: 12),
@@ -788,12 +801,12 @@ class _AdminHomePageState extends State<AdminHomePage> {
   }
 
   Widget _actionButton(
-    String text, {
-    required Color bg,
-    required Color fg,
-    required VoidCallback onTap,
-    Color? border,
-  }) {
+      String text, {
+        required Color bg,
+        required Color fg,
+        required VoidCallback onTap,
+        Color? border,
+      }) {
     return SizedBox(
       height: 40,
       child: ElevatedButton(
@@ -812,56 +825,6 @@ class _AdminHomePageState extends State<AdminHomePage> {
           text,
           style: _t(12, w: FontWeight.w700, color: fg),
         ),
-      ),
-    );
-  }
-
-  // ---------------- BOTTOM NAV ----------------
-  Widget _buildBottomNav() {
-    return Container(
-      decoration: BoxDecoration(
-        color: Colors.white,
-        border: const Border(top: BorderSide(color: _C.border)),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withValues(alpha: 0.04),
-            blurRadius: 8,
-            offset: const Offset(0, -2),
-          ),
-        ],
-      ),
-      child: BottomNavigationBar(
-        currentIndex: _index,
-        onTap: (i) => setState(() => _index = i),
-        type: BottomNavigationBarType.fixed,
-        backgroundColor: Colors.white,
-        elevation: 0,
-        selectedItemColor: _C.blue,
-        unselectedItemColor: _C.grey,
-        selectedLabelStyle: _t(11, w: FontWeight.w700),
-        unselectedLabelStyle: _t(11, w: FontWeight.w500),
-        items: const [
-          BottomNavigationBarItem(
-            icon: Icon(Icons.dashboard_rounded),
-            label: 'Dashboard',
-          ),
-          BottomNavigationBarItem(
-            icon: Icon(Icons.medical_services_outlined),
-            label: 'Dokter',
-          ),
-          BottomNavigationBarItem(
-            icon: Icon(Icons.people_alt_outlined),
-            label: 'Pengguna',
-          ),
-          BottomNavigationBarItem(
-            icon: Icon(Icons.chat_bubble_outline_rounded),
-            label: 'Konsultasi',
-          ),
-          BottomNavigationBarItem(
-            icon: Icon(Icons.person_outline_rounded),
-            label: 'Profil',
-          ),
-        ],
       ),
     );
   }

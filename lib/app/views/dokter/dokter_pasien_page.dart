@@ -4,6 +4,8 @@ import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import 'package:google_fonts/google_fonts.dart';
 
+import 'konsultasi_room_page.dart';
+
 class DokterPasienPage extends StatefulWidget {
   const DokterPasienPage({super.key});
 
@@ -21,18 +23,8 @@ class _DokterPasienPageState extends State<DokterPasienPage> {
   static const List<String> _tabs = ['Permintaan', 'Mendatang', 'Selesai'];
 
   static const List<String> _months = [
-    'Jan',
-    'Feb',
-    'Mar',
-    'Apr',
-    'Mei',
-    'Jun',
-    'Jul',
-    'Agu',
-    'Sep',
-    'Okt',
-    'Nov',
-    'Des',
+    'Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun',
+    'Jul', 'Agu', 'Sep', 'Okt', 'Nov', 'Des',
   ];
 
   final String _collection = 'konsultasi';
@@ -42,10 +34,10 @@ class _DokterPasienPageState extends State<DokterPasienPage> {
   String get uid => FirebaseAuth.instance.currentUser?.uid ?? '';
 
   TextStyle _text(
-    double size, {
-    FontWeight weight = FontWeight.normal,
-    Color color = const Color(0xFF26364A),
-  }) {
+      double size, {
+        FontWeight weight = FontWeight.normal,
+        Color color = const Color(0xFF26364A),
+      }) {
     return GoogleFonts.poppins(
       fontSize: size,
       fontWeight: weight,
@@ -80,11 +72,11 @@ class _DokterPasienPageState extends State<DokterPasienPage> {
 
   /// Contoh hasil: "Siti, 24 th, Perempuan"
   String _patientTitle(Map<String, dynamic> data) {
-    final name = (data['pasienNama'] ?? data['namaPasien'] ?? 'Pasien')
-        .toString();
+    final name =
+    (data['pasienNama'] ?? data['namaPasien'] ?? 'Pasien').toString();
     final age = data['pasienUmur'] ?? data['umur'];
-    final gender = (data['pasienGender'] ?? data['jenisKelamin'] ?? '')
-        .toString();
+    final gender =
+    (data['pasienGender'] ?? data['jenisKelamin'] ?? '').toString();
 
     return [
       name,
@@ -97,8 +89,8 @@ class _DokterPasienPageState extends State<DokterPasienPage> {
       (data['pasienFoto'] ?? data['fotoPasien'] ?? '').toString();
 
   bool _isVideo(Map<String, dynamic> data) {
-    final type = (data['jenis'] ?? data['jenisKonsultasi'] ?? 'chat')
-        .toString();
+    final type =
+    (data['jenis'] ?? data['jenisKonsultasi'] ?? 'chat').toString();
     return type.toLowerCase().contains('video');
   }
 
@@ -131,19 +123,18 @@ class _DokterPasienPageState extends State<DokterPasienPage> {
   // AKSI
   // =========================
 
-  Future<void> _updateStatus(String id, String status) async {
+  Future<bool> _updateStatus(String id, String status) async {
     try {
       await FirebaseFirestore.instance.collection(_collection).doc(id).update({
         'status': status,
+        if (status == 'berlangsung') 'mulaiAt': FieldValue.serverTimestamp(),
       });
 
-      final message =
-          {
-            'terjadwal': 'Permintaan konsultasi diterima.',
-            'dibatalkan': 'Permintaan konsultasi ditolak.',
-            'berlangsung': 'Konsultasi berhasil dimulai.',
-            'selesai': 'Konsultasi telah diselesaikan.',
-          }[status] ??
+      final message = {
+        'terjadwal': 'Permintaan konsultasi diterima.',
+        'dibatalkan': 'Permintaan konsultasi ditolak.',
+        'berlangsung': 'Konsultasi berhasil dimulai.',
+      }[status] ??
           'Status konsultasi diperbarui.';
 
       Get.snackbar(
@@ -153,13 +144,23 @@ class _DokterPasienPageState extends State<DokterPasienPage> {
         backgroundColor: green,
         colorText: Colors.white,
       );
+      return true;
     } catch (e) {
       Get.snackbar(
         'Gagal',
         'Tidak dapat memperbarui konsultasi: $e',
         snackPosition: SnackPosition.BOTTOM,
       );
+      return false;
     }
+  }
+
+  // Masuk ke ruang konsultasi (chat & video call)
+  Future<void> _masukRoom(String id, String status) async {
+    if (status == 'terjadwal' && !await _updateStatus(id, 'berlangsung')) {
+      return;
+    }
+    Get.to(() => KonsultasiRoomPage(konsultasiId: id, isDokter: true));
   }
 
   Future<void> _confirmReject(String id) async {
@@ -578,7 +579,7 @@ class _DokterPasienPageState extends State<DokterPasienPage> {
       ];
     }
 
-    // Mendatang: Mulai Konsultasi / Selesaikan
+    // Mendatang: Mulai / Masuk Ruang Konsultasi
     if (status == 'terjadwal' || status == 'berlangsung') {
       final starting = status == 'terjadwal';
 
@@ -587,8 +588,7 @@ class _DokterPasienPageState extends State<DokterPasienPage> {
         SizedBox(
           width: double.infinity,
           child: ElevatedButton(
-            onPressed: () =>
-                _updateStatus(id, starting ? 'berlangsung' : 'selesai'),
+            onPressed: () => _masukRoom(id, status),
             style: ElevatedButton.styleFrom(
               backgroundColor: primary,
               foregroundColor: Colors.white,
@@ -599,7 +599,7 @@ class _DokterPasienPageState extends State<DokterPasienPage> {
               ),
             ),
             child: Text(
-              starting ? 'Mulai Konsultasi' : 'Selesaikan Konsultasi',
+              starting ? 'Mulai Konsultasi' : 'Masuk Ruang Konsultasi',
               style: _text(11, weight: FontWeight.w600, color: Colors.white),
             ),
           ),

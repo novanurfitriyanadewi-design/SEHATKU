@@ -5,6 +5,7 @@ import 'package:get/get.dart';
 import 'package:google_fonts/google_fonts.dart';
 
 import 'dokter_pasien_page.dart';
+import 'dokter_profile_page.dart';
 
 import 'package:sehatku/app/widgets/floating_nav_bar.dart';
 
@@ -125,6 +126,10 @@ class _DokterHomePageState extends State<DokterHomePage> {
         return const DokterJadwalPage();
       case 2:
         return const DokterPasienPage();
+      case 3:
+        return DokterProfilPage(
+          onOpenSchedule: () => setState(() => _selectedIndex = 1),
+        );
       default:
         return _buildComingSoon();
     }
